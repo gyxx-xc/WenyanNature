@@ -34,8 +34,10 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 import java.util.List;
 import java.util.function.Supplier;
 
-public enum WenyanBlocks {
-    ;
+public class WenyanBlocks {
+    private WenyanBlocks() {
+    }
+
     public static final DeferredRegister<BlockEntityType<?>> DR_ENTITY = DeferredRegister
             .create(Registries.BLOCK_ENTITY_TYPE, WenyanProgramming.MODID);
     public static final DeferredRegister.Blocks DR = DeferredRegister.createBlocks(WenyanProgramming.MODID);

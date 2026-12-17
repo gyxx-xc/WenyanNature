@@ -4,6 +4,7 @@ import indi.wenyan.judou.api.WenyanType;
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.language.JudouTypeText;
 import indi.wenyan.judou.api.language.Symbol;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.utils.WenyanValues;
 import indi.wenyan.judou.api.values.IWenyanObject;
 import indi.wenyan.judou.api.values.IWenyanValue;
@@ -16,14 +17,72 @@ import org.jetbrains.annotations.Nullable;
 import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
+import java.util.Map;
 
 /// A Wenyan array list implementation that wraps a Java List.
 ///
 /// to make the list element mutable, use the left value as the element
 /// to make the list immutable, use an immutable list as the value
-public record WenyanList(List<IWenyanValue> value)
+public final class WenyanList
         implements IWenyanWarperValue<List<IWenyanValue>>, IWenyanObject {
     public static final WenyanType<WenyanList> TYPE = new WenyanType<>(JudouTypeText.List.string(), WenyanList.class);
+
+    private static final Map<String, IWenyanValue> SHARED_ATTRS = Map.ofEntries(
+            Map.entry(Symbol.ARRAY_GET_ID, new WenyanInlineJavacall((self, args) -> {
+                if (args.size() != 1)
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
+                return self.as(TYPE).get(args.getFirst().as(WenyanInteger.TYPE).value());
+            })),
+            Map.entry(Symbol.ITER_ID, new WenyanInlineJavacall((self, args) -> {
+                if (!args.isEmpty())
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
+                return new WenyanIterator(self.as(TYPE).value.iterator());
+            })),
+            Map.entry(Symbol.LIST_REMOVE_ID, new WenyanInlineJavacall((self, args) -> {
+                if (args.size() != 1)
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
+                return WenyanValues.of(self.as(TYPE).value.remove(args.getFirst()));
+            })),
+            Map.entry(Symbol.LIST_INCLUDE_ID, new WenyanInlineJavacall((self, args) -> {
+                if (args.size() != 1)
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
+                return WenyanValues.of(self.as(TYPE).value.contains(args.getFirst()));
+            })),
+            Map.entry(Symbol.LIST_CLEAR_ID, new WenyanInlineJavacall((self, args) -> {
+                if (!args.isEmpty())
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(0, args.size()));
+                self.as(TYPE).value.clear();
+                return self;
+            })),
+            Map.entry(Symbol.LIST_NON_EMPTY_ID, new WenyanInlineJavacall((self, args) -> {
+                if (!args.isEmpty())
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(0, args.size()));
+                return WenyanValues.of(!self.as(TYPE).value.isEmpty());
+            })),
+            Map.entry(Symbol.LIST_INDEX_ID, new WenyanInlineJavacall((self, args) -> {
+                if (args.size() != 1)
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
+                return WenyanValues.of(self.as(TYPE).value.indexOf(args.getFirst()) + 1); // 1-based index
+            })),
+            Map.entry(Symbol.LIST_SUBLIST_ID, new WenyanInlineJavacall((self, args) -> {
+                if (args.size() != 2)
+                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(2, args.size()));
+                int fromIndex = args.getFirst().as(WenyanInteger.TYPE).value() - 1; // 1-based to 0-based
+                int toIndex = args.get(1).as(WenyanInteger.TYPE).value(); // 1-based
+                return WenyanValues.of(self.as(TYPE).value.subList(fromIndex, toIndex));
+            }))
+    );
+
+    private final List<IWenyanValue> value;
+    private final FastAttrResolver attrs;
+
+    public WenyanList(List<IWenyanValue> value) {
+        this.value = value;
+        this.attrs = FastAttrResolver.builder()
+                .putAllStatic(SHARED_ATTRS)
+                .put(Symbol.LONG_ID, () -> WenyanValues.of(this.value.size()))
+                .build();
+    }
 
     public WenyanList() {
         this(new ArrayList<>());
@@ -50,54 +109,10 @@ public record WenyanList(List<IWenyanValue> value)
 
     @Override
     public IWenyanValue getAttribute(String name) throws WenyanException {
-        return switch (name) {
-            case Symbol.ARRAY_GET_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (args.size() != 1)
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return self.as(TYPE).get(args.getFirst().as(WenyanInteger.TYPE).value());
-            });
-            case Symbol.ITER_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (!args.isEmpty())
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return new WenyanIterator(self.as(TYPE).value.iterator());
-            });
-            case Symbol.LONG_ID -> WenyanValues.of(value.size());
-            case Symbol.LIST_REMOVE_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (args.size() != 1)
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return WenyanValues.of(self.as(TYPE).value.remove(args.getFirst()));
-            });
-            case Symbol.LIST_INCLUDE_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (args.size() != 1)
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return WenyanValues.of(self.as(TYPE).value.contains(args.getFirst()));
-            });
-            case Symbol.LIST_CLEAR_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (!args.isEmpty())
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(0, args.size()));
-                self.as(TYPE).value.clear();
-                return self;
-            });
-            case Symbol.LIST_NON_EMPTY_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (!args.isEmpty())
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(0, args.size()));
-                return WenyanValues.of(!self.as(TYPE).value.isEmpty());
-            });
-            case Symbol.LIST_INDEX_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (args.size() != 1)
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return WenyanValues.of(self.as(TYPE).value.indexOf(args.getFirst()) + 1); // 1-based index
-            });
-            case Symbol.LIST_SUBLIST_ID -> new WenyanInlineJavacall((self, args) -> {
-                if (args.size() != 2)
-                    throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(2, args.size()));
-                int fromIndex = args.getFirst().as(WenyanInteger.TYPE).value() - 1; // 1-based to 0-based
-                int toIndex = args.get(1).as(WenyanInteger.TYPE).value(); // 1-based
-                return WenyanValues.of(self.as(TYPE).value.subList(fromIndex, toIndex));
-            });
-            default ->
-                    throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
-        };
+        IWenyanValue attribute = attrs.get(name);
+        if (attribute == null)
+            throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
+        return attribute;
     }
 
     @SuppressWarnings("unchecked")
@@ -115,8 +130,18 @@ public record WenyanList(List<IWenyanValue> value)
     }
 
     @Override
+    public List<IWenyanValue> value() {
+        return value;
+    }
+
+    @Override
     public @NotNull String toString() {
         return value.toString();
+    }
+
+    @Override
+    public int hashCode() {
+        return value.hashCode();
     }
 
     @Override

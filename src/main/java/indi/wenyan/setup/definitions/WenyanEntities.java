@@ -9,8 +9,10 @@ import java.util.function.Supplier;
 
 import static indi.wenyan.WenyanProgramming.MODID;
 
-public enum WenyanEntities {
-    ;
+public class WenyanEntities {
+    private WenyanEntities() {
+    }
+
     public static final DeferredRegister.Entities DR = DeferredRegister.createEntities(MODID);
     public static final Supplier<EntityType<ThrowRunnerEntity>> THROW_RUNNER_ENTITY = DR.registerEntityType(ThrowRunnerEntity.ID,
             ThrowRunnerEntity::new, MobCategory.MISC,

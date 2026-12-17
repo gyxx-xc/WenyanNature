@@ -2,7 +2,6 @@ package indi.wenyan.content.recipe.answering.checker.wyquestion.handrunner;
 
 import indi.wenyan.content.recipe.answering.checker.ValueAnswerChecker;
 import indi.wenyan.judou.api.WenyanType;
-import indi.wenyan.judou.api.language.Symbol;
 import indi.wenyan.judou.api.runtime.IWenyanRunner;
 import indi.wenyan.judou.api.utils.WenyanValues;
 import indi.wenyan.judou.api.values.IWenyanObject;
@@ -64,7 +63,7 @@ public class HandRunner6Checker extends ValueAnswerChecker {
                     case "「左」" -> LEFT;
                     case "「右」" -> RIGHT;
                     case "「方向」" -> WenyanValues.of(List.copyOf(DIRECTIONS));
-                    case Symbol.CONSTRUCTOR_ID -> WenyanNull.NULL;
+                    case "造" -> WenyanNull.NULL;
                     default -> throw new UnsupportedOperationException("Unknown DirectionType attribute: " + name);
                 };
             }

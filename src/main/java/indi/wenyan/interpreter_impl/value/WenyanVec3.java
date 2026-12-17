@@ -5,6 +5,7 @@ import indi.wenyan.interpreter_impl.WenyanSymbol;
 import indi.wenyan.judou.api.WenyanType;
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.runtime.IWenyanRunner;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.utils.WenyanValues;
 import indi.wenyan.judou.api.values.*;
 import indi.wenyan.judou.api.values.exception.WenyanException;
@@ -18,8 +19,41 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.function.Consumer;
 
-public record WenyanVec3(Vec3 value) implements IWenyanWarperValue<Vec3>, IWenyanObject, IWenyanComputable {
+public class WenyanVec3 implements IWenyanWarperValue<Vec3>, IWenyanObject, IWenyanComputable {
     public static final WenyanType<WenyanVec3> TYPE = new WenyanType<>(TypeText.Vec3.string(), WenyanVec3.class);
+
+    private final Vec3 value;
+    private final FastAttrResolver attrs;
+
+    public WenyanVec3(Vec3 value) {
+        this.value = value;
+        this.attrs = FastAttrResolver.builder()
+                .put(WenyanSymbol.VECTOR_Y, () -> WenyanValues.of(this.value.y))
+                .put(WenyanSymbol.VECTOR_X, () -> WenyanValues.of(this.value.x))
+                .put(WenyanSymbol.VECTOR_Z, () -> WenyanValues.of(this.value.z))
+                .put(WenyanSymbol.VECTOR_LENGTH, () -> WenyanValues.of(this.value.length()))
+                .put(WenyanSymbol.VECTOR_LENGTH_SQR, () -> WenyanValues.of(this.value.lengthSqr()))
+                .put(WenyanSymbol.VECTOR_OFFSET, () -> WenyanValues.of(
+                        (_, args) -> {
+                            if (args.size() == 1) {
+                                return WenyanMinecraftValues.of(this.value.add(args.getFirst().as(TYPE).value));
+                            } else if (args.size() == 3) {
+                                return new WenyanVec3(this.value.add(
+                                        args.get(0).as(WenyanDouble.TYPE).value(),
+                                        args.get(1).as(WenyanDouble.TYPE).value(),
+                                        args.get(2).as(WenyanDouble.TYPE).value()));
+                            } else {
+                                throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(3, args.size()));
+                            }
+                        }
+                ))
+                .build();
+    }
+
+    @Override
+    public Vec3 value() {
+        return value;
+    }
 
     @Override
     public WenyanType<?> type() {
@@ -37,28 +71,10 @@ public record WenyanVec3(Vec3 value) implements IWenyanWarperValue<Vec3>, IWenya
 
     @Override
     public IWenyanValue getAttribute(String name) throws WenyanException {
-        return switch (name) {
-            case WenyanSymbol.VECTOR_Y -> WenyanValues.of(value.y);
-            case WenyanSymbol.VECTOR_X -> WenyanValues.of(value.x);
-            case WenyanSymbol.VECTOR_Z -> WenyanValues.of(value.z);
-            case WenyanSymbol.VECTOR_LENGTH -> WenyanValues.of(value.length());
-            case WenyanSymbol.VECTOR_LENGTH_SQR -> WenyanValues.of(value.lengthSqr());
-            case WenyanSymbol.VECTOR_OFFSET -> WenyanValues.of(
-                    (_, args) -> {
-                        if (args.size() == 1) {
-                            return WenyanMinecraftValues.of(value.add(args.getFirst().as(TYPE).value));
-                        } else if (args.size() == 3) {
-                            return new WenyanVec3(value.add(
-                                    args.get(0).as(WenyanDouble.TYPE).value(),
-                                    args.get(1).as(WenyanDouble.TYPE).value(),
-                                    args.get(2).as(WenyanDouble.TYPE).value()));
-                        } else {
-                            throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(3, args.size()));
-                        }
-                    }
-            );
-            default -> throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
-        };
+        IWenyanValue attribute = attrs.get(name);
+        if (attribute == null)
+            throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
+        return attribute;
     }
 
     @Override
@@ -101,18 +117,14 @@ public record WenyanVec3(Vec3 value) implements IWenyanWarperValue<Vec3>, IWenya
         public static final IWenyanValue SOUTH;
         public static final IWenyanValue NORTH;
 
+        private static final FastAttrResolver ATTRS;
+
         @Override
         public IWenyanValue getAttribute(String name) throws WenyanException {
-            return switch (name) {
-                case WenyanSymbol.VECTOR_TYPE_ZERO -> ZERO;
-                case WenyanSymbol.VECTOR_TYPE_UP -> UP;
-                case WenyanSymbol.VECTOR_TYPE_DOWN -> DOWN;
-                case WenyanSymbol.VECTOR_TYPE_EAST -> EAST;
-                case WenyanSymbol.VECTOR_TYPE_WEST -> WEST;
-                case WenyanSymbol.VECTOR_TYPE_SOUTH -> SOUTH;
-                case WenyanSymbol.VECTOR_TYPE_NORTH -> NORTH;
-                default -> throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
-            };
+            IWenyanValue attribute = ATTRS.get(name);
+            if (attribute == null)
+                throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
+            return attribute;
         }
 
         @Override
@@ -138,6 +150,16 @@ public record WenyanVec3(Vec3 value) implements IWenyanWarperValue<Vec3>, IWenya
             WEST = WenyanMinecraftValues.of(new Vec3(-1, 0, 0));
             SOUTH = WenyanMinecraftValues.of(new Vec3(0, 0, 1));
             NORTH = WenyanMinecraftValues.of(new Vec3(0, 0, -1));
+
+            ATTRS = FastAttrResolver.builder()
+                    .put(WenyanSymbol.VECTOR_TYPE_ZERO, () -> ZERO)
+                    .put(WenyanSymbol.VECTOR_TYPE_UP, () -> UP)
+                    .put(WenyanSymbol.VECTOR_TYPE_DOWN, () -> DOWN)
+                    .put(WenyanSymbol.VECTOR_TYPE_EAST, () -> EAST)
+                    .put(WenyanSymbol.VECTOR_TYPE_WEST, () -> WEST)
+                    .put(WenyanSymbol.VECTOR_TYPE_SOUTH, () -> SOUTH)
+                    .put(WenyanSymbol.VECTOR_TYPE_NORTH, () -> NORTH)
+                    .build();
         }
 
         @Override

@@ -3,6 +3,7 @@ package indi.wenyan.interpreter_impl.value;
 import indi.wenyan.interpreter_impl.WenyanSymbol;
 import indi.wenyan.judou.api.WenyanType;
 import indi.wenyan.judou.api.language.JudouExceptionText;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.utils.WenyanValues;
 import indi.wenyan.judou.api.values.IWenyanObject;
 import indi.wenyan.judou.api.values.IWenyanValue;
@@ -17,8 +18,34 @@ import net.minecraft.world.level.block.HorizontalDirectionalBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import org.jetbrains.annotations.NotNull;
 
-public record WenyanBlock(BlockState value) implements IWenyanWarperValue<BlockState>, IWenyanObject {
+public class WenyanBlock implements IWenyanWarperValue<BlockState>, IWenyanObject {
     public static final WenyanType<WenyanBlock> TYPE = new WenyanType<>(TypeText.Block.string(), WenyanBlock.class);
+
+    private final BlockState value;
+    private final FastAttrResolver attrs;
+
+    public WenyanBlock(BlockState value) {
+        this.value = value;
+        this.attrs = FastAttrResolver.builder()
+                .put(WenyanSymbol.BLOCK_NAME, () -> WenyanValues.of(this.value.getBlock().getName().toString()))
+                .put(WenyanSymbol.BLOCK_SAME_ITEM, () -> WenyanValues.of((_, args) -> {
+                    if (args.getFirst().as(WenyanCapabilitySlot.TYPE).getStack().getItem() instanceof BlockItem blockItem)
+                        return WenyanValues.of(this.value.is(blockItem.getBlock()));
+                    else
+                        throw new WenyanException(ExceptionText.NeedBlockItem.string());
+                }))
+                .put(WenyanSymbol.BLOCK_SAME_BLOCK, () -> WenyanValues.of((_, args) ->
+                        WenyanValues.of(this.value.is(args.getFirst().as(WenyanBlock.TYPE).value.getBlock()))
+                ))
+                .put(WenyanSymbol.BLOCK_HAS_ENTITY, () -> WenyanValues.of(this.value.hasBlockEntity()))
+                .put(WenyanSymbol.BLOCK_DIRECTION, () -> getConnectedDirection(this.value))
+                .build();
+    }
+
+    @Override
+    public BlockState value() {
+        return value;
+    }
 
     @Override
     public WenyanType<?> type() {
@@ -27,27 +54,16 @@ public record WenyanBlock(BlockState value) implements IWenyanWarperValue<BlockS
 
     @Override
     public IWenyanValue getAttribute(String name) throws WenyanException {
-        return switch (name) {
-            case WenyanSymbol.BLOCK_NAME -> WenyanValues.of(value.getBlock().getName().toString());
-            case WenyanSymbol.BLOCK_SAME_ITEM -> WenyanValues.of((_, args) -> {
-                if (args.getFirst().as(WenyanCapabilitySlot.TYPE).getStack().getItem() instanceof BlockItem blockItem)
-                    return WenyanValues.of(value.is(blockItem.getBlock()));
-                else
-                    throw new WenyanException(ExceptionText.NeedBlockItem.string());
-            });
-            case WenyanSymbol.BLOCK_SAME_BLOCK -> WenyanValues.of((_, args) ->
-                    WenyanValues.of(value.is(args.getFirst().as(WenyanBlock.TYPE).value.getBlock()))
-            );
-            case WenyanSymbol.BLOCK_HAS_ENTITY -> WenyanValues.of(value.hasBlockEntity());
-            case WenyanSymbol.BLOCK_DIRECTION -> getConnectedDirection(value);
-            default -> throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
-        };
+        IWenyanValue attribute = attrs.get(name);
+        if (attribute == null)
+            throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
+        return attribute;
     }
 
     @Override
     public boolean equals(Object o) {
-        if (o instanceof WenyanBlock(BlockState that))
-            return value.equals(that);
+        if (o instanceof WenyanBlock other)
+            return value.equals(other.value);
         return false;
     }
 
