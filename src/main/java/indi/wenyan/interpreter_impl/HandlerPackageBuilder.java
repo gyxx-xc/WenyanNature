@@ -51,17 +51,7 @@ public final class HandlerPackageBuilder {
     public HandlerPackageBuilder nativeVariables(UnaryOperator<WenyanPackageBuilder> builderOperator) {
         WenyanPackageBuilder packageBuilder = builderOperator.apply(WenyanPackageBuilder.create());
         metadataBuilder.combine(packageBuilder.getMetadataBuilder());
-        variables.putAll(packageBuilder.build().variables());
-        return this;
-    }
-
-    /// Adds all variables from an existing environment
-    ///
-    /// @param environment Environment to include
-    /// @return This builder
-    @Contract("_ -> this")
-    public HandlerPackageBuilder environment(@NotNull WenyanPackage environment) {
-        variables.putAll(environment.variables());
+        variables.putAll(packageBuilder.build());
         return this;
     }
 

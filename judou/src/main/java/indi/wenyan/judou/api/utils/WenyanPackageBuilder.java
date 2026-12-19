@@ -42,20 +42,11 @@ public final class WenyanPackageBuilder {
         return new WenyanPackageBuilder();
     }
 
-    /// Adds all variables from an existing environment
-    ///
-    /// @param environment Environment to include
-    /// @return This builder
-    public WenyanPackageBuilder environment(WenyanPackage environment) {
-        variables.putAll(environment.variables());
-        return this;
-    }
-
     /// Builds the package
     ///
     /// @return The built package
-    public WenyanPackage build() {
-        return new WenyanPackage(Map.copyOf(variables));
+    public Map<String, IWenyanValue> build() {
+        return variables;
     }
 
     private void putConvertedValue(String name, IWenyanValue value) {

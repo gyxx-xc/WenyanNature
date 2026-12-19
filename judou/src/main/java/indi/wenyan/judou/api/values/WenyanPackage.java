@@ -3,25 +3,21 @@ package indi.wenyan.judou.api.values;
 import indi.wenyan.judou.api.WenyanType;
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.language.JudouTypeText;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 import indi.wenyan.judou.runtime.IGlobalResolver;
-import org.jetbrains.annotations.NotNull;
 
 import java.util.Map;
 
 /// Represents a package (collection of variables/functions) in Wenyan
 ///
 /// @param variables Map of variable names to values
-public record WenyanPackage(Map<String, IWenyanValue> variables) implements IWenyanObject, IGlobalResolver {
+public record WenyanPackage(FastAttrResolver variables) implements IWenyanObject, IGlobalResolver {
     /// Type descriptor for packages
     public static final WenyanType<WenyanPackage> TYPE = new WenyanType<>(JudouTypeText.Package.string(), WenyanPackage.class);
 
-    public void combine(@NotNull WenyanPackage other) {
-        variables.putAll(other.variables);
-    }
-
-    public void put(String name, IWenyanValue value) {
-        variables.put(name, value);
+    public static WenyanPackage of(Map<String, IWenyanValue> variables) {
+        return new WenyanPackage(FastAttrResolver.of(variables));
     }
 
     @Override

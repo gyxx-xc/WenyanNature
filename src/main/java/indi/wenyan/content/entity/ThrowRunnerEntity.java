@@ -19,6 +19,7 @@ import indi.wenyan.judou.api.exec.structure.RawHandlerPackage;
 import indi.wenyan.judou.api.language.Symbol;
 import indi.wenyan.judou.api.runtime.IWenyanScheduler;
 import indi.wenyan.judou.api.runtime.RunnerCreator;
+import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanNull;
 import indi.wenyan.judou.api.values.WenyanPackage;
 import indi.wenyan.judou.api.values.exception.WenyanCompileException;
@@ -158,7 +159,7 @@ public class ThrowRunnerEntity extends ThrowableItemProjectile
             }
             return WenyanNull.NULL;
         }));
-        return basePackage;
+        return WenyanPackage.of(basePackage);
     }
 
     @Override
@@ -246,12 +247,12 @@ public class ThrowRunnerEntity extends ThrowableItemProjectile
     }
 
     @Contract("_, _ -> new")
-    private WenyanPackage processInternalPackage(RawHandlerPackage rawPackage, IWenyanDevice device) {
+    private Map<String, IWenyanValue> processInternalPackage(RawHandlerPackage rawPackage, IWenyanDevice device) {
         var map = new HashMap<>(rawPackage.variables());
         rawPackage.functions().forEach((name, function) ->
                 map.put(name, (IRequestCallHandler) (thread, self, argsList, onReturn) ->
                         new ThrowEntityRequest(self, argsList, thread, function.get(),
                                 () -> packages.remove(device.getPackageName()) != null, onReturn)));
-        return new WenyanPackage(map);
+        return map;
     }
 }

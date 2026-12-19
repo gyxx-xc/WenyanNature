@@ -13,6 +13,7 @@ import indi.wenyan.judou.api.exec.structure.IHandleContext;
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.language.JudouTypeText;
 import indi.wenyan.judou.api.runtime.IWenyanRunner;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.values.IWenyanObject;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanFuture;
@@ -25,18 +26,18 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 
 import java.util.List;
-import java.util.Map;
 import java.util.function.Consumer;
 
 import static indi.wenyan.setup.language.ExceptionText.NotFindFu;
 
-public record WenyanBlockRunnerValue(RunnerBlockEntity entity, Map<String, IWenyanValue> attributes,
+public record WenyanBlockRunnerValue(RunnerBlockEntity entity, FastAttrResolver attributes,
                                      boolean globalPos) implements IWenyanObject, IRequestCallHandler {
     public static final WenyanType<WenyanBlockRunnerValue> TYPE = new WenyanType<>(JudouTypeText.CodeExecutor.string(), WenyanBlockRunnerValue.class);
 
     @Override
     public IWenyanValue getAttribute(String name) throws WenyanException {
-        if (attributes.containsKey(name)) return attributes.get(name);
+        IWenyanValue value = attributes.get(name);
+        if (value != null) return value;
         throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
     }
 

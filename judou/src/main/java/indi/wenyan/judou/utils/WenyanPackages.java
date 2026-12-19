@@ -16,12 +16,13 @@ import indi.wenyan.judou.structure.builtin_type.WenyanBuiltinFunction;
 import lombok.Getter;
 
 import java.util.List;
+import java.util.Map;
 
 public enum WenyanPackages {
     ;
 
     @Getter(lazy = true)
-    private static final WenyanPackage WenyanBasicPackage = WenyanPackageBuilder.create()
+    private static final Map<String, IWenyanValue> WenyanBasicPackage = WenyanPackageBuilder.create()
             .function(Symbol.PLUS_ID, WenyanPackageBuilder.reduceWith(IWenyanValue::add))
             .function(Symbol.SUB_ID, WenyanPackageBuilder.reduceWith(IWenyanValue::sub))
             .function(Symbol.MUL_ID, WenyanPackageBuilder.reduceWith(IWenyanValue::mul))

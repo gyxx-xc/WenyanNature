@@ -2,6 +2,7 @@ package indi.wenyan.judou.test_utils;
 
 import indi.wenyan.judou.api.exec.structure.IExecQueue;
 import indi.wenyan.judou.api.exec.structure.IWenyanPlatform;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanLeftValue;
 import indi.wenyan.judou.api.values.WenyanNull;
@@ -44,6 +45,6 @@ public class TestPlatform implements IWenyanPlatform {
             }).toList());
             return WenyanNull.NULL;
         }));
-        return baseRuntime;
+        return WenyanPackage.of(baseRuntime);
     }
 }
