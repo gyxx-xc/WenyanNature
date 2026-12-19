@@ -2,6 +2,7 @@ package indi.wenyan.judou.runtime.function_impl;
 
 import indi.wenyan.judou.api.compile.IWenyanBytecode;
 import indi.wenyan.judou.api.compile.WenyanCompiler;
+import indi.wenyan.judou.api.values.WenyanPackage;
 import indi.wenyan.judou.test_utils.NoScheProgram;
 import indi.wenyan.judou.utils.WenyanPackages;
 
@@ -25,7 +26,7 @@ public class RunnerBenchmarkTest {
                 施「a 」以零
                 """;
         IWenyanBytecode bytecode = new WenyanCompiler().compile(code).bytecode();
-        IThreadHolder<NoScheProgram.SimpleThread> runner = new WenyanSwitchInlineRunner<>(WenyanFrame.ofCode(bytecode), WenyanPackages.getWenyanBasicPackage());
+        IThreadHolder<NoScheProgram.SimpleThread> runner = new WenyanSwitchInlineRunner<>(WenyanFrame.ofCode(bytecode), WenyanPackage.of(WenyanPackages.getWenyanBasicPackage()));
         var prog = new NoScheProgram();
         runner.setThread(prog.getThread());
 
