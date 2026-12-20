@@ -3,6 +3,7 @@ package indi.wenyan.judou.compiler;
 import indi.wenyan.judou.api.compile.IWenyanBytecode;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.runtime.executor.WenyanCodes;
+import lombok.AccessLevel;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,13 +13,14 @@ import java.util.List;
 /// Represents the bytecode structure for the Wenyan interpreter.
 /// Manages code instructions, constant values, identifiers, labels, and debug information.
 public class WenyanCompileBytecode {
-    private final List<Code> bytecode = new ArrayList<>();
+    // Getter for optimizer
+    @Getter(AccessLevel.PACKAGE) private final List<Code> bytecode = new ArrayList<>();
     private final List<IWenyanValue> constTable = new ArrayList<>();
     private final List<String> identifierTable = new ArrayList<>();
-    private final List<Integer> labelTable = new ArrayList<>();
-    private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
+    @Getter(AccessLevel.PACKAGE) private final List<Integer> labelTable = new ArrayList<>();
+    @Getter(AccessLevel.PACKAGE) private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
+    private final List<CapturedValue> capturedValues = new ArrayList<>();
 
-    @Getter private final List<CapturedValue> capturedValues = new ArrayList<>();
     @Getter private final String sourceCode;
 
     public WenyanCompileBytecode(String sourceCode) {

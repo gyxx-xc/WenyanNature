@@ -2,6 +2,7 @@ package indi.wenyan.judou.runtime.executor;
 
 import indi.wenyan.judou.api.runtime.IWenyanRunner;
 import indi.wenyan.judou.api.values.IWenyanValue;
+import indi.wenyan.judou.api.values.WenyanNull;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 import indi.wenyan.judou.api.values.exception.WenyanUnreachedException;
 import indi.wenyan.judou.runtime.function_impl.WenyanFrame;
@@ -46,5 +47,26 @@ public enum AnsStackCode {
     static void pushAns(IWenyanRunner thread) throws WenyanUnreachedException {
         WenyanFrame runtime = thread.getCurrentRuntime();
         runtime.getResultStack().push(runtime.getProcessStack().pop());
+    }
+
+    static void pushAnsPop(IWenyanRunner thread) throws WenyanException {
+        WenyanFrame runtime = thread.getCurrentRuntime();
+        IWenyanValue value = runtime.getProcessStack().pop();
+        if (value == WenyanNull.NULL) {
+            runtime.getProcessStack().push(runtime.getResultStack().pop());
+        } else {
+            runtime.getProcessStack().push(value);
+        }
+    }
+
+    static void pushAnsPeek(IWenyanRunner thread) throws WenyanException {
+        WenyanFrame runtime = thread.getCurrentRuntime();
+        IWenyanValue value = runtime.getProcessStack().pop();
+        if (value == WenyanNull.NULL) {
+            runtime.getProcessStack().push(runtime.getResultStack().peek());
+        } else {
+            runtime.getResultStack().push(value);
+            runtime.getProcessStack().push(value);
+        }
     }
 }

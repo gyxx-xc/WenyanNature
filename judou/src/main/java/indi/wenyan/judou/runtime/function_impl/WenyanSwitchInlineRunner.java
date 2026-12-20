@@ -58,29 +58,29 @@ public class WenyanSwitchInlineRunner<T extends IWenyanScheduler.IWenyanThread> 
                 IWenyanBytecode bytecode = runtime.getBytecode();
                 int programCounter = runtime.getProgramCounter();
                 int args = bytecode.getArg(programCounter);
+                WenyanProcessStack stack = runtime.getProcessStack();
 
                 switch (bytecode.getCodeOrdinal(programCounter)) {
                     case 0 -> {
-                        boolean value = runtime.getProcessStack().pop()
-                                .as(WenyanBoolean.TYPE).value();
+                        boolean value = stack.pop().as(WenyanBoolean.TYPE).value();
                         if (!value) {
                             runtime.setProgramCounter(args);
                             pcFlag = true;
                         }
                     }
                     case 1 -> {
-                        assert runtime.getProcessStack().peek() != null;
-                        boolean value = runtime.getProcessStack().peek()
-                                .as(WenyanBoolean.TYPE).value();
+                        IWenyanValue top = stack.peek();
+                        assert top != null;
+                        boolean value = top.as(WenyanBoolean.TYPE).value();
                         if (!value) {
                             runtime.setProgramCounter(args);
                             pcFlag = true;
                         }
                     }
                     case 2 -> {
-                        assert runtime.getProcessStack().peek() != null;
-                        boolean value = runtime.getProcessStack().peek()
-                                .as(WenyanBoolean.TYPE).value();
+                        IWenyanValue top = stack.peek();
+                        assert top != null;
+                        boolean value = top.as(WenyanBoolean.TYPE).value();
                         if (value) {
                             runtime.setProgramCounter(args);
                             pcFlag = true;
@@ -90,220 +90,72 @@ public class WenyanSwitchInlineRunner<T extends IWenyanScheduler.IWenyanThread> 
                         runtime.setProgramCounter(args);
                         pcFlag = true;
                     }
-                    case 4 -> {
-                        IWenyanValue func = runtime.getProcessStack().pop();
-                        IWenyanFunction callable;
-
-                        // object_type
-                        if (func.is(IWenyanObjectType.TYPE)) {
-                            callable = func.as(IWenyanObjectType.TYPE);
-                        } else { // function
-                            // handleWarper self first
-                            callable = func.as(IWenyanFunction.TYPE);
-                        }
-
-                        List<IWenyanValue> argsList = new ArrayList<>(args);
-                        for (int i1 = 0; i1 < args; i1++)
-                            argsList.add(runtime.getProcessStack().pop());
-
-                        // NOTE: must make the callF at end, because it may block thread
-                        //   which is a fake block, it will still run the rest command before blocked
-                        //   it will only block the next WenyanCode being executed
-                        callable.callWithReturn(null, this, argsList, this.getCurrentRuntime().getProcessStack()::push);
-                    }
-                    case 5 -> {
-                        IWenyanValue func = runtime.getProcessStack().pop();
-                        IWenyanValue self;
-                        IWenyanFunction callable;
-                        self = runtime.getProcessStack().pop();
-
-                        // object_type
-                        if (func.is(IWenyanObjectType.TYPE)) {
-                            callable = func.as(IWenyanObjectType.TYPE);
-                        } else { // function
-                            // handleWarper self first
-                            // try casting to object (might be list)
-                            // if not, static method
-                            if (!self.is(IWenyanObject.TYPE)) {
-                                self = null;
-                            }
-                            callable = func.as(IWenyanFunction.TYPE);
-                        }
-
-                        List<IWenyanValue> argsList = new ArrayList<>(args);
-                        for (int i1 = 0; i1 < args; i1++)
-                            argsList.add(runtime.getProcessStack().pop());
-
-                        // NOTE: must make the callF at end, because it may block thread
-                        //   which is a fake block, it will still run the rest command before blocked
-                        //   it will only block the next WenyanCode being executed
-                        callable.callWithReturn(self, this, argsList, this.getCurrentRuntime().getProcessStack()::push);
-                    }
-                    case 6 -> {
-                        WenyanBuiltinFunction func = runtime.getProcessStack().pop().as(WenyanBuiltinFunction.TYPE);
-                        var newFunc = new WenyanBuiltinFunction(func.bytecode(), func.args(), new ArrayList<>());
-                        func.bytecode().getCapturedValues().stream()
-                                .map(v -> {
-                                    if (v.fromLocal()) {
-                                        if (v.index() == args) return newFunc; // recursive call
-                                        return runtime.getLocals().get(v.index());
-                                    }
-                                    return runtime.getReferences().get(v.index());
-                                })
-                                .forEach(i1 -> {
-                                    assert newFunc.refs() != null;
-                                    newFunc.refs().add(i1);
-                                });
-                        runtime.getProcessStack().push(newFunc);
-                    }
-                    case 7 -> {
-                        WenyanFrame currentRuntime = getCurrentRuntime();
-                        currentRuntime.getReturnBehavior().onReturn((IWenyanRunner) this, currentRuntime.getProcessStack().pop());
-                    }
-                    case 8 -> {
-                        WenyanFrame wenyanFrame = getCurrentRuntime();
-                        IWenyanValue value = new WenyanList();
-                        wenyanFrame.getProcessStack().push(value);
-                    }
-                    case 9 -> {
-                        IWenyanValue value = bytecode.getConst(args);
-                        runtime.getProcessStack().push(value);
-                    }
-                    case 10 -> runtime.getProcessStack().pop();
-                    case 11 -> {
-                        IWenyanValue value = runtime.getResultStack().peek();
-                        runtime.getProcessStack().push(value);
-                    }
-                    case 12 -> {
-                        // TODO: costly, consider ArrayCopy
-                        List<IWenyanValue> list = new ArrayList<>(args);
-                        for (int i1 = 0; i1 < args; i1++) {
-                            list.add(runtime.getResultStack().pop());
-                            runtime.getProcessStack().push(list.getLast());
-                        }
-                        for (var i1 : list) {
-                            runtime.getResultStack().push(i1);
-                        }
-                    }
-                    case 13 -> {
-                        IWenyanValue value = runtime.getResultStack().pop();
-                        runtime.getProcessStack().push(value);
-                    }
-                    case 14 -> runtime.getResultStack().push(runtime.getProcessStack().pop());
+                    case 4 -> pcFlag = runCall(stack, args);
+                    case 5 -> pcFlag = runMethodCall(stack, args);
+                    case 6 -> pcFlag = runCaptureFunction(runtime, stack, args);
+                    case 7 -> runtime.getReturnBehavior().onReturn(this, stack.pop());
+                    case 8 -> stack.push(new WenyanList());
+                    case 9 -> stack.push(bytecode.getConst(args));
+                    case 10 -> stack.pop();
+                    case 11 -> stack.push(runtime.getResultStack().peek());
+                    case 12 -> pcFlag = runMoveArgs(runtime, stack, args);
+                    case 13 -> stack.push(runtime.getResultStack().pop());
+                    case 14 -> runtime.getResultStack().push(stack.pop());
                     case 15 -> runtime.getResultStack().clear();
-                    case 16 -> {
-                        IWenyanValue value = runtime.getLocals().get(args);
-                        runtime.getProcessStack().push(value);
-                    }
-                    case 17 -> {
-                        IWenyanValue value = runtime.getReferences().get(args);
-                        runtime.getProcessStack().push(value);
-                    }
+                    case 16 -> stack.push(runtime.getLocals().get(args));
+                    case 17 -> stack.push(runtime.getReferences().get(args));
                     case 18 -> {
                         String id = bytecode.getIdentifier(args);
-                        IWenyanValue value = getGlobalResolver().getGlobal(id);
-                        runtime.getProcessStack().push(value);
+                        stack.push(getGlobalResolver().getGlobal(id));
                     }
-                    case 19 -> {
-                        IWenyanValue value = runtime.getProcessStack().pop();
-                        runtime.setLocal(args, WenyanLeftValue.varOf(value));
-                    }
+                    case 19 -> runtime.setLocal(args, WenyanLeftValue.varOf(stack.pop()));
                     case 20 -> {
-                        IWenyanValue value = runtime.getProcessStack().pop();
-                        IWenyanValue variable = runtime.getProcessStack().pop();
+                        IWenyanValue value = stack.pop();
+                        IWenyanValue variable = stack.pop();
                         if (variable instanceof WenyanLeftValue lv) {
                             lv.setValue(value);
                         } else
                             throw new WenyanException(JudouExceptionText.SetValueToNonLeftValue.string());
                     }
                     case 21 -> {
-                        IWenyanValue value = runtime.getProcessStack().pop();
+                        IWenyanValue value = stack.pop();
                         IWenyanValue value1 = value.as(ParsableType.values()[args].getType());
-                        runtime.getProcessStack().push(value1);
+                        stack.push(value1);
                     }
-                    case 22 -> {
-                        String id = bytecode.getIdentifier(args);
-                        IWenyanValue attr;
-                        IWenyanValue value = runtime.getProcessStack().pop();
-                        assert value != null;
-                        if (value.is(IWenyanObjectType.TYPE)) {
-                            IWenyanObjectType object = value.as(IWenyanObjectType.TYPE);
-                            attr = object.getAttribute(id);
-                        } else {
-                            IWenyanObject object = value.as(IWenyanObject.TYPE);
-                            attr = object.getAttribute(id);
-                        }
-                        runtime.getProcessStack().push(attr);
-                    }
-                    case 23 -> {
-                        String id = bytecode.getIdentifier(args);
-                        IWenyanValue attr;
-                        IWenyanValue value = runtime.getProcessStack().peek();
-                        assert value != null;
-                        if (value.is(IWenyanObjectType.TYPE)) {
-                            IWenyanObjectType object = value.as(IWenyanObjectType.TYPE);
-                            attr = object.getAttribute(id);
-                        } else {
-                            IWenyanObject object = value.as(IWenyanObject.TYPE);
-                            attr = object.getAttribute(id);
-                        }
-                        runtime.getProcessStack().push(attr);
-                    }
-                    case 24 -> {
-                        String id = bytecode.getIdentifier(args);
-                        WenyanBuiltinObject self = runtime.getProcessStack().pop().as(WenyanBuiltinObject.TYPE);
-                        IWenyanValue value = WenyanLeftValue.varOf(runtime.getProcessStack().pop());
-                        self.createAttribute(id, value);
-                    }
-                    case 25 -> {
-                        String id = bytecode.getIdentifier(args);
-                        IWenyanValue value = WenyanLeftValue.varOf(runtime.getProcessStack().pop());
-                        assert runtime.getProcessStack().peek() != null;
-                        WenyanBuiltinObjectType type = runtime.getProcessStack().peek().as(WenyanBuiltinObjectType.TYPE);
-                        type.addStaticVariable(id, value);
-                    }
-                    case 26 -> {
-                        String id = bytecode.getIdentifier(args);
-                        IWenyanValue value = runtime.getProcessStack().pop();
-                        assert runtime.getProcessStack().peek() != null;
-                        WenyanBuiltinObjectType type = runtime.getProcessStack().peek().as(WenyanBuiltinObjectType.TYPE);
-                        type.addFunction(id, value);
-                    }
-                    case 27 -> {
-                        var parent = runtime.getProcessStack().pop();
-                        IWenyanValue type;
-                        if (parent.is(WenyanNull.TYPE))
-                            type = new WenyanBuiltinObjectType(null);
-                        else
-                            type = new WenyanBuiltinObjectType(parent
-                                    .as(WenyanBuiltinObjectType.TYPE));
-                        runtime.getProcessStack().push(type);
-                    }
-                    case 28 -> {
-                        Iterator<?> iter;
-                        assert runtime.getProcessStack().peek() != null;
-                        iter = runtime.getProcessStack().peek().as(WenyanList.WenyanIterator.TYPE).value();
-                        if (iter.hasNext()) {
-                            IWenyanValue value = (IWenyanValue) iter.next();
-                            runtime.getProcessStack().push(value);
-                        } else {
-                            runtime.getProcessStack().pop();
-                            runtime.setProgramCounter(args);
-                            pcFlag = true;
-                        }
-                    }
-                    case 29 -> {
-                        IWenyanValue value = runtime.getProcessStack().pop();
-                        int num = value.as(WenyanInteger.TYPE).value();
-                        if (num > 0) {
-                            IWenyanValue value1 = WenyanValues.of((long) num - 1);
-                            runtime.getProcessStack().push(value1);
-                        } else {
-                            runtime.setProgramCounter(args);
-                            pcFlag = true;
-                        }
-                    }
+                    case 22 -> pcFlag = runGetAttributePop(stack, bytecode, args);
+                    case 23 -> pcFlag = runGetAttributePeek(stack, bytecode, args);
+                    case 24 -> pcFlag = runDefineAttribute(stack, bytecode, args);
+                    case 25 -> pcFlag = runDefineStatic(stack, bytecode, args);
+                    case 26 -> pcFlag = runDefineFunction(stack, bytecode, args);
+                    case 27 -> pcFlag = runNewObjectType(stack);
+                    case 28 -> pcFlag = runIteratorNext(runtime, stack, args);
+                    case 29 -> pcFlag = runCounter(runtime, stack, args);
                     case 30 -> BreakpointCode.breakpoint(0, this);
+                    case 31 -> {
+                        IWenyanValue value = stack.pop();
+                        if (value != WenyanNull.NULL) {
+                            stack.push(value);
+                        } else {
+                            stack.push(runtime.getResultStack().pop());
+                        }
+                    }
+                    case 32 -> {
+                        IWenyanValue value = stack.pop();
+                        if (value != WenyanNull.NULL) {
+                            runtime.getResultStack().push(value);
+                            stack.push(value);
+                        } else {
+                            stack.push(runtime.getResultStack().peek());
+                        }
+                    }
+                    case 33 -> {
+                        IWenyanValue variable = stack.pop();
+                        IWenyanValue value = stack.pop();
+                        if (variable instanceof WenyanLeftValue lv) {
+                            lv.setValue(value);
+                        } else
+                            throw new WenyanException(JudouExceptionText.SetValueToNonLeftValue.string());
+                    }
                 }
 
                 if (!pcFlag)
@@ -320,6 +172,187 @@ public class WenyanSwitchInlineRunner<T extends IWenyanScheduler.IWenyanThread> 
         } catch (RuntimeException e) { // for any other missing exceptions
             WenyanFrame.dieWithException(this, new WenyanUnreachedException.WenyanUnexceptedException(e));
             return i + 1;
+        }
+    }
+
+    private boolean runCall(WenyanProcessStack stack, int args) throws WenyanException {
+        IWenyanValue func = stack.pop();
+        IWenyanFunction callable;
+
+        // object_type
+        if (func.is(IWenyanObjectType.TYPE)) {
+            callable = func.as(IWenyanObjectType.TYPE);
+        } else { // function
+            // handleWarper self first
+            callable = func.as(IWenyanFunction.TYPE);
+        }
+
+        List<IWenyanValue> argsList = new ArrayList<>(args);
+        for (int i = 0; i < args; i++)
+            argsList.add(stack.pop());
+
+        // NOTE: must make the callF at end, because it may block thread
+        //   which is a fake block, it will still run the rest command before blocked
+        //   it will only block the next WenyanCode being executed
+        callable.callWithReturn(null, this, argsList, stack::push);
+        return false;
+    }
+
+    private boolean runMethodCall(WenyanProcessStack stack, int args) throws WenyanException {
+        IWenyanValue func = stack.pop();
+        IWenyanValue self = stack.pop();
+        IWenyanFunction callable;
+
+        // object_type
+        if (func.is(IWenyanObjectType.TYPE)) {
+            callable = func.as(IWenyanObjectType.TYPE);
+        } else { // function
+            // handleWarper self first
+            // try casting to object (might be list)
+            // if not, static method
+            if (!self.is(IWenyanObject.TYPE)) {
+                self = null;
+            }
+            callable = func.as(IWenyanFunction.TYPE);
+        }
+
+        List<IWenyanValue> argsList = new ArrayList<>(args);
+        for (int i = 0; i < args; i++)
+            argsList.add(stack.pop());
+
+        // NOTE: must make the callF at end, because it may block thread
+        //   which is a fake block, it will still run the rest command before blocked
+        //   it will only block the next WenyanCode being executed
+        callable.callWithReturn(self, this, argsList, stack::push);
+        return false;
+    }
+
+    private static boolean runCaptureFunction(WenyanFrame runtime, WenyanProcessStack stack, int args) throws WenyanException {
+        WenyanBuiltinFunction func = stack.pop().as(WenyanBuiltinFunction.TYPE);
+        var capturedValues = func.bytecode().getCapturedValues();
+        var newFunc = new WenyanBuiltinFunction(func.bytecode(), func.args(), new ArrayList<>(capturedValues.size()));
+        List<IWenyanValue> locals = runtime.getLocals();
+        List<IWenyanValue> references = runtime.getReferences();
+        for (var v : capturedValues) {
+            IWenyanValue captured;
+            if (v.fromLocal()) {
+                if (v.index() == args) captured = newFunc; // recursive call
+                else captured = locals.get(v.index());
+            } else {
+                captured = references.get(v.index());
+            }
+            newFunc.refs().add(captured);
+        }
+        stack.push(newFunc);
+        return false;
+    }
+
+    private static boolean runMoveArgs(WenyanFrame runtime, WenyanProcessStack stack, int args) throws WenyanException {
+        // TODO: costly, consider ArrayCopy
+        WenyanResultStack resultStack = runtime.getResultStack();
+        List<IWenyanValue> list = new ArrayList<>(args);
+        for (int i = 0; i < args; i++) {
+            IWenyanValue value = resultStack.pop();
+            list.add(value);
+            stack.push(value);
+        }
+        for (var value : list) {
+            resultStack.push(value);
+        }
+        return false;
+    }
+
+    private static boolean runGetAttributePop(WenyanProcessStack stack, IWenyanBytecode bytecode, int args) throws WenyanException {
+        String id = bytecode.getIdentifier(args);
+        IWenyanValue value = stack.pop();
+        assert value != null;
+        stack.push(resolveAttribute(value, id));
+        return false;
+    }
+
+    private static boolean runGetAttributePeek(WenyanProcessStack stack, IWenyanBytecode bytecode, int args) throws WenyanException {
+        String id = bytecode.getIdentifier(args);
+        IWenyanValue value = stack.peek();
+        assert value != null;
+        stack.push(resolveAttribute(value, id));
+        return false;
+    }
+
+    private static IWenyanValue resolveAttribute(IWenyanValue value, String id) throws WenyanException {
+        if (value.is(IWenyanObjectType.TYPE)) {
+            IWenyanObjectType object = value.as(IWenyanObjectType.TYPE);
+            return object.getAttribute(id);
+        } else {
+            IWenyanObject object = value.as(IWenyanObject.TYPE);
+            return object.getAttribute(id);
+        }
+    }
+
+    private static boolean runDefineAttribute(WenyanProcessStack stack, IWenyanBytecode bytecode, int args) throws WenyanException {
+        String id = bytecode.getIdentifier(args);
+        WenyanBuiltinObject self = stack.pop().as(WenyanBuiltinObject.TYPE);
+        IWenyanValue value = WenyanLeftValue.varOf(stack.pop());
+        self.createAttribute(id, value);
+        return false;
+    }
+
+    private static boolean runDefineStatic(WenyanProcessStack stack, IWenyanBytecode bytecode, int args) throws WenyanException {
+        String id = bytecode.getIdentifier(args);
+        IWenyanValue value = WenyanLeftValue.varOf(stack.pop());
+        IWenyanValue top = stack.peek();
+        assert top != null;
+        WenyanBuiltinObjectType type = top.as(WenyanBuiltinObjectType.TYPE);
+        type.addStaticVariable(id, value);
+        return false;
+    }
+
+    private static boolean runDefineFunction(WenyanProcessStack stack, IWenyanBytecode bytecode, int args) throws WenyanException {
+        String id = bytecode.getIdentifier(args);
+        IWenyanValue value = stack.pop();
+        IWenyanValue top = stack.peek();
+        assert top != null;
+        WenyanBuiltinObjectType type = top.as(WenyanBuiltinObjectType.TYPE);
+        type.addFunction(id, value);
+        return false;
+    }
+
+    private static boolean runNewObjectType(WenyanProcessStack stack) throws WenyanException {
+        var parent = stack.pop();
+        IWenyanValue type;
+        if (parent.is(WenyanNull.TYPE))
+            type = new WenyanBuiltinObjectType(null);
+        else
+            type = new WenyanBuiltinObjectType(parent
+                    .as(WenyanBuiltinObjectType.TYPE));
+        stack.push(type);
+        return false;
+    }
+
+    private static boolean runIteratorNext(WenyanFrame runtime, WenyanProcessStack stack, int args) throws WenyanException {
+        IWenyanValue top = stack.peek();
+        assert top != null;
+        Iterator<?> iter = top.as(WenyanList.WenyanIterator.TYPE).value();
+        if (iter.hasNext()) {
+            IWenyanValue value = (IWenyanValue) iter.next();
+            stack.push(value);
+            return false;
+        } else {
+            stack.pop();
+            runtime.setProgramCounter(args);
+            return true;
+        }
+    }
+
+    private static boolean runCounter(WenyanFrame runtime, WenyanProcessStack stack, int args) throws WenyanException {
+        IWenyanValue value = stack.pop();
+        int num = value.as(WenyanInteger.TYPE).value();
+        if (num > 0) {
+            IWenyanValue value1 = WenyanValues.of((long) num - 1);
+            stack.push(value1);
+            return false;
+        } else {
+            runtime.setProgramCounter(args);
+            return true;
         }
     }
 

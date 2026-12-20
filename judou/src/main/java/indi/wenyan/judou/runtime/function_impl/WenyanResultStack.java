@@ -24,7 +24,7 @@ public class WenyanResultStack {
     ///
     /// @param item The value to push
     public void push(IWenyanValue item) {
-        if (item.type() != WenyanNull.TYPE)
+        if (item != WenyanNull.NULL)
             stack.addLast(item);
         while (stack.size() > maxSize) {
             stack.removeFirst();

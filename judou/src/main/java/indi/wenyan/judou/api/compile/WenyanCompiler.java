@@ -34,10 +34,10 @@ public final class WenyanCompiler {
 
         // Intermediate Code Generation
         WenyanVisitor.generateTo(preprocessedCode, environment);
-        var bytecode = environment.produceBytecode();
         List<String> exportedIdentifier = environment.getExportedValues();
 
-        // TODO: optimize
+        environment.optimize();
+        var bytecode = environment.produceBytecode();
 
         // Verification
         WenyanVerifier.verify(bytecode);

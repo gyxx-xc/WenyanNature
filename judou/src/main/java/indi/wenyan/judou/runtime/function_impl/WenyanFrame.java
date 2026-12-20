@@ -48,7 +48,7 @@ public class WenyanFrame {
     /// -- GETTER --
     /// Stack for processing intermediate values
     @Getter
-    private final Deque<IWenyanValue> processStack = new ArrayDeque<>();
+    private final WenyanProcessStack processStack = new WenyanProcessStack();
 
     @Getter
     @Setter
