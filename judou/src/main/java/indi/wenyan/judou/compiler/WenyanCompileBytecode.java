@@ -16,7 +16,7 @@ public class WenyanCompileBytecode {
     // Getter for optimizer
     @Getter(AccessLevel.PACKAGE) private final List<Code> bytecode = new ArrayList<>();
     private final List<IWenyanValue> constTable = new ArrayList<>();
-    private final List<String> identifierTable = new ArrayList<>();
+    @Getter(AccessLevel.PACKAGE) private final List<String> identifierTable = new ArrayList<>();
     @Getter(AccessLevel.PACKAGE) private final List<Integer> labelTable = new ArrayList<>();
     @Getter(AccessLevel.PACKAGE) private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
     private final List<CapturedValue> capturedValues = new ArrayList<>();

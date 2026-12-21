@@ -6,28 +6,45 @@ import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanNull;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.LinkedList;
-
 /// A specialized stack implementation for Wenyan values with a size limit.
 /// Null values are not pushed to the stack.
-public class WenyanResultStack {
-    /// Underlying data structure for the stack
-    private final Deque<IWenyanValue> stack = new ArrayDeque<>();
+public final class WenyanResultStack {
+    /// Underlying data structure for the stack (circular buffer).
+    private IWenyanValue[] data = new IWenyanValue[16];
+    private int head = 0;
+    private int size = 0;
 
-    /// Maximum allowed size for the stack
+    /// Maximum allowed size for the stack, need maxSize > 0
     private final int maxSize = UtilManager.getConfig().getResultMaxSize();
+
+    private void grow() {
+        int newCapacity = data.length << 1;
+        IWenyanValue[] newData = new IWenyanValue[newCapacity];
+        int firstPart = Math.min(size, data.length - head);
+        System.arraycopy(data, head, newData, 0, firstPart);
+        if (firstPart < size) {
+            System.arraycopy(data, 0, newData, firstPart, size - firstPart);
+        }
+        data = newData;
+        head = 0;
+    }
 
     /// Pushes an item onto the stack if it's not null.
     /// Removes oldest items if stack exceeds maximum size.
     ///
     /// @param item The value to push
     public void push(IWenyanValue item) {
-        if (item != WenyanNull.NULL)
-            stack.addLast(item);
-        while (stack.size() > maxSize) {
-            stack.removeFirst();
+        if (item == WenyanNull.NULL)
+            return;
+        if (size == data.length) {
+            grow();
+        }
+        int mask = data.length - 1;
+        data[(head + size) & mask] = item;
+        size++;
+        if (size > maxSize) {
+            head = (head + 1) & mask;
+            size--;
         }
     }
 
@@ -36,11 +53,10 @@ public class WenyanResultStack {
     /// @return The top item
     /// @throws WenyanException if the stack is empty
     public IWenyanValue peek() throws WenyanException {
-        var value = stack.peekLast();
-        if (value == null) {
+        if (size == 0) {
             throw new WenyanException(JudouExceptionText.StackEmpty.string());
         }
-        return value;
+        return data[(head + size - 1) & (data.length - 1)];
     }
 
     /// Removes and returns the top item.
@@ -48,34 +64,44 @@ public class WenyanResultStack {
     /// @return The removed top item
     /// @throws WenyanException if the stack is empty
     public IWenyanValue pop() throws WenyanException {
-        var value = stack.pollLast();
-        if (value == null) {
+        if (size == 0) {
             throw new WenyanException(JudouExceptionText.StackEmpty.string());
         }
+        int mask = data.length - 1;
+        int index = (head + size - 1) & mask;
+        IWenyanValue value = data[index];
+        size--;
         return value;
     }
 
     /// Removes all items from the stack.
     public void clear() {
-        stack.clear();
+        head = 0;
+        size = 0;
     }
 
     /// Returns the number of items in the stack.
     ///
     /// @return The stack size
     public int size() {
-        return stack.size();
+        return size;
     }
 
-    /// Gets an item at a specific index from the top (0-indexed).
-    ///
-    /// @param index The index from the top (0 is top)
-    /// @return The item at the specified index
-    /// @throws WenyanException if index is out of bounds
-    public IWenyanValue get(int index) throws WenyanException {
-        if (index < 0 || index >= stack.size()) {
-            throw new WenyanException(JudouExceptionText.StackIndexOutOfBounds.string());
+    /// Exact equivalent of pushing the value and then popping it, including
+    /// null handling and oldest-element eviction when the stack is full.
+    public IWenyanValue pushThenPop(IWenyanValue item) throws WenyanException {
+        if (item == WenyanNull.NULL) {
+            return pop();
         }
-        return ((LinkedList<IWenyanValue>) stack).get(stack.size() - index - 1);
+        return item;
+    }
+
+    /// Exact equivalent of pushing the value and then peeking at the stack.
+    public IWenyanValue pushThenPeek(IWenyanValue item) throws WenyanException {
+        if (item == WenyanNull.NULL) {
+            return peek();
+        }
+        push(item);
+        return item;
     }
 }

@@ -52,21 +52,12 @@ public enum AnsStackCode {
     static void pushAnsPop(IWenyanRunner thread) throws WenyanException {
         WenyanFrame runtime = thread.getCurrentRuntime();
         IWenyanValue value = runtime.getProcessStack().pop();
-        if (value == WenyanNull.NULL) {
-            runtime.getProcessStack().push(runtime.getResultStack().pop());
-        } else {
-            runtime.getProcessStack().push(value);
-        }
+        runtime.getProcessStack().push(runtime.getResultStack().pushThenPop(value));
     }
 
     static void pushAnsPeek(IWenyanRunner thread) throws WenyanException {
         WenyanFrame runtime = thread.getCurrentRuntime();
         IWenyanValue value = runtime.getProcessStack().pop();
-        if (value == WenyanNull.NULL) {
-            runtime.getProcessStack().push(runtime.getResultStack().peek());
-        } else {
-            runtime.getResultStack().push(value);
-            runtime.getProcessStack().push(value);
-        }
+        runtime.getProcessStack().push(runtime.getResultStack().pushThenPeek(value));
     }
 }
