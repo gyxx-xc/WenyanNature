@@ -7,7 +7,7 @@ import java.util.Arrays;
 import java.util.NoSuchElementException;
 
 /// warper of arraydeque
-public class WenyanProcessStack {
+public final class WenyanProcessStack {
     private IWenyanValue[] data = new IWenyanValue[16];
     private int size;
 

@@ -18,9 +18,9 @@ public enum ForCode {
     static void forNum(int arg, IWenyanRunner thread) throws WenyanException {
         WenyanFrame runtime = thread.getCurrentRuntime();
         IWenyanValue value = runtime.getProcessStack().pop();
-        int num = value.as(WenyanInteger.TYPE).value();
+        long num = value.as(WenyanInteger.TYPE).value();
         if (num > 0) {
-            IWenyanValue value1 = WenyanValues.of((long) num - 1);
+            IWenyanValue value1 = WenyanValues.of(num - 1);
             runtime.getProcessStack().push(value1);
         } else {
             runtime.setProgramCounter(arg);

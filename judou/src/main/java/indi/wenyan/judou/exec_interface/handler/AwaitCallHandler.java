@@ -54,9 +54,9 @@ public enum AwaitCallHandler implements IJavacallHandler, ICrossFunctionExecutab
         @Getter
         private final IWenyanRunner thread;
         private final Consumer<IWenyanValue> onReturn;
-        private int life;
+        private long life;
 
-        private AwaitRequest(IWenyanRunner thread, Consumer<IWenyanValue> onReturn, int life) {
+        private AwaitRequest(IWenyanRunner thread, Consumer<IWenyanValue> onReturn, long life) {
             this.thread = thread;
             this.onReturn = onReturn;
             this.life = life;

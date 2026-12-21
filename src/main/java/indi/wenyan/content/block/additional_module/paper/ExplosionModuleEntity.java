@@ -49,12 +49,12 @@ public class ExplosionModuleEntity extends AbstractModuleEntity {
             .description(FunctionMetaText.ExplosionModuleExplode.string())
             .handler(WenyanSymbol.ExplosionModule$explode, argsRequest -> {
                 var args = WenyanArgsResolver.build()
-                        .int_().rangeThrow(0, 1000).range(0, 10)
+                        .long_().rangeThrow(0, 1000).range(0, 10)
                         .resolve(argsRequest);
                 assert level != null;
                 level.explode(null,
                         getBlockPos().getX() + 0.5, getBlockPos().getY() + 0.5, getBlockPos().getZ() + 0.5,
-                        (float) (int) args.get(0), true, Level.ExplosionInteraction.BLOCK);
+                        (float) args.<Long>get(0).intValue(), true, Level.ExplosionInteraction.BLOCK);
                 return WenyanNull.NULL;
             })
             .description(FunctionMetaText.ExplosionModuleIgnite.string())

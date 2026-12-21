@@ -31,7 +31,7 @@ public final class WenyanList
             Map.entry(Symbol.ARRAY_GET_ID, new WenyanInlineJavacall((self, args) -> {
                 if (args.size() != 1)
                     throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(1, args.size()));
-                return self.as(TYPE).get(args.getFirst().as(WenyanInteger.TYPE).value());
+                return self.as(TYPE).get((int) args.getFirst().as(WenyanInteger.TYPE).value());
             })),
             Map.entry(Symbol.ITER_ID, new WenyanInlineJavacall((self, args) -> {
                 if (!args.isEmpty())
@@ -67,21 +67,18 @@ public final class WenyanList
             Map.entry(Symbol.LIST_SUBLIST_ID, new WenyanInlineJavacall((self, args) -> {
                 if (args.size() != 2)
                     throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(2, args.size()));
-                int fromIndex = args.getFirst().as(WenyanInteger.TYPE).value() - 1; // 1-based to 0-based
-                int toIndex = args.get(1).as(WenyanInteger.TYPE).value(); // 1-based
+                int fromIndex = (int) args.getFirst().as(WenyanInteger.TYPE).value() - 1; // 1-based to 0-based
+                int toIndex = (int) args.get(1).as(WenyanInteger.TYPE).value(); // 1-based
                 return WenyanValues.of(self.as(TYPE).value.subList(fromIndex, toIndex));
             }))
     );
 
+    private static final FastAttrResolver STATIC_ATTRS = FastAttrResolver.of(SHARED_ATTRS);
+
     private final List<IWenyanValue> value;
-    private final FastAttrResolver attrs;
 
     public WenyanList(List<IWenyanValue> value) {
         this.value = value;
-        this.attrs = FastAttrResolver.builder()
-                .putAllStatic(SHARED_ATTRS)
-                .put(Symbol.LONG_ID, () -> WenyanValues.of(this.value.size()))
-                .build();
     }
 
     public WenyanList() {
@@ -109,7 +106,10 @@ public final class WenyanList
 
     @Override
     public IWenyanValue getAttribute(String name) throws WenyanException {
-        IWenyanValue attribute = attrs.get(name);
+        //noinspection StringEquality
+        if (name == Symbol.LONG_ID || Symbol.LONG_ID.equals(name))
+            return WenyanValues.of(value.size());
+        IWenyanValue attribute = STATIC_ATTRS.get(name);
         if (attribute == null)
             throw new WenyanException(JudouExceptionText.NoAttribute.string(name));
         return attribute;
@@ -130,6 +130,12 @@ public final class WenyanList
     }
 
     @Override
+    public boolean is(WenyanType<?> type) {
+        return type == WenyanString.TYPE || type.tClass.isInstance(this)
+                || type == WenyanBoolean.TYPE;
+    }
+
+    @Override
     public List<IWenyanValue> value() {
         return value;
     }
@@ -147,19 +153,18 @@ public final class WenyanList
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof IWenyanValue otherValue)) return false;
-        return otherValue.tryAs(TYPE).map(list -> {
+        try {
+            if (!otherValue.is(TYPE)) return false;
+            WenyanList list = otherValue.as(TYPE);
             int size = value.size();
-            if (size != list.value.size()) return Boolean.FALSE;
+            if (size != list.value.size()) return false;
             for (int i = 0; i < size; i++) {
-                try {
-                    if (!IWenyanValue.equals(value.get(i), list.value.get(i))) return Boolean.FALSE;
-                } catch (WenyanException ignore) {
-                    // unreachable
-                    return Boolean.FALSE;
-                }
+                if (!IWenyanValue.equals(value.get(i), list.value.get(i))) return false;
             }
-            return Boolean.TRUE;
-        }).orElse(Boolean.FALSE).booleanValue();
+            return true;
+        } catch (WenyanException ignore) {
+            return false;
+        }
     }
 
     /// Wrapper for an iterator of Wenyan values.

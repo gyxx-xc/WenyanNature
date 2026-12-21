@@ -38,7 +38,7 @@ public class WorldModuleBlock extends AbstractFuluBlock implements IModuleBlock 
     protected int getSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
         var entity = level.getBlockEntity(pos);
         if (entity instanceof WorldModuleEntity module)
-            return module.getSignal();
+            return (int) module.getSignal();
         return 0;
     }
 

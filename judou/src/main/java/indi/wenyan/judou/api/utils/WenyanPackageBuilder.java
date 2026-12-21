@@ -91,9 +91,9 @@ public final class WenyanPackageBuilder {
     /// @param function The function implementation
     /// @return This builder
     public WenyanPackageBuilder
-    intFunction(String name, ThrowFunction<List<Integer>, Integer> function) {
+    longFunction(String name, ThrowFunction<List<Long>, Long> function) {
         return function(name, (_, args) -> {
-            List<Integer> newArgs = new ArrayList<>();
+            List<Long> newArgs = new ArrayList<>();
             for (IWenyanValue arg : args) {
                 newArgs.add(arg.as(WenyanInteger.TYPE).value());
             }

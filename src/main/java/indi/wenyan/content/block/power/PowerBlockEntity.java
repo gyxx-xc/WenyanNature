@@ -50,10 +50,10 @@ public class PowerBlockEntity extends AbstractModuleEntity {
     @Getter
     public RawHandlerPackage execPackage = HandlerPackageBuilder.create()
             .nativeVariables(builder -> builder
-                    .intFunction(WenyanSymbol.POWER_BASE, _ -> a)
-                    .intFunction(WenyanSymbol.POWER_MOD, _ -> LARGE_PRIME)
-                    .intFunction(WenyanSymbol.POWER_UP, _ -> strong ? 0 : b)
-                    .intFunction(WenyanSymbol.POWER_ANS, _ -> strong ? ans : 0)
+                    .longFunction(WenyanSymbol.POWER_BASE, _ -> (long) a)
+                    .longFunction(WenyanSymbol.POWER_MOD, _ -> (long) LARGE_PRIME)
+                    .longFunction(WenyanSymbol.POWER_UP, _ -> (long) (strong ? 0 : b))
+                    .longFunction(WenyanSymbol.POWER_ANS, _ -> (long) (strong ? ans : 0))
                     .function(WenyanSymbol.PRINT, (_, args) -> {
                         int result = strong ? b : ans;
                         resetState();
