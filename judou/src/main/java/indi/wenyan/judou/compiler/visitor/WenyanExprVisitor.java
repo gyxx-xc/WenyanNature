@@ -224,7 +224,6 @@ public class WenyanExprVisitor extends WenyanVisitor {
         new WenyanMainVisitor(functionEnvironment).visit(statements);
         functionEnvironment.addAutoReturn(body);
 
-        functionEnvironment.optimize();
         bytecode.add(WenyanCodes.PUSH, new WenyanBuiltinFunction(functionEnvironment.produceBytecode(), argsType, null));
     }
 

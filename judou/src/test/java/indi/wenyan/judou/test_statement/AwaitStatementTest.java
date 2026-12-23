@@ -57,7 +57,7 @@ class AwaitStatementTest extends WenyanProgramTestHelper {
     @CsvSource({
             "待一以一\n",
             "待「「a」」\n",
-            "待千兆\n",
+            "待千兆兆\n",
     })
     void testRuntimeError(String code) {
         assertRuntimeError(code);

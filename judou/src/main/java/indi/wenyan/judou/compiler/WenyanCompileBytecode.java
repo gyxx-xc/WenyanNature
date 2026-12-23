@@ -14,12 +14,12 @@ import java.util.List;
 /// Manages code instructions, constant values, identifiers, labels, and debug information.
 public class WenyanCompileBytecode {
     // Getter for optimizer
-    @Getter(AccessLevel.PACKAGE) private final List<Code> bytecode = new ArrayList<>();
-    private final List<IWenyanValue> constTable = new ArrayList<>();
-    @Getter(AccessLevel.PACKAGE) private final List<String> identifierTable = new ArrayList<>();
-    @Getter(AccessLevel.PACKAGE) private final List<Integer> labelTable = new ArrayList<>();
-    @Getter(AccessLevel.PACKAGE) private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
-    private final List<CapturedValue> capturedValues = new ArrayList<>();
+    @Getter private final List<Code> bytecode = new ArrayList<>();
+    @Getter private final List<IWenyanValue> constTable = new ArrayList<>();
+    @Getter private final List<String> identifierTable = new ArrayList<>();
+    @Getter private final List<Integer> labelTable = new ArrayList<>();
+    @Getter private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
+    @Getter private final List<CapturedValue> capturedValues = new ArrayList<>();
 
     @Getter private final String sourceCode;
 
@@ -85,28 +85,6 @@ public class WenyanCompileBytecode {
 
     public int size() {
         return bytecode.size();
-    }
-
-    public IWenyanBytecode toImmutable() {
-        // const label table
-        for (var iterator = bytecode.listIterator(); iterator.hasNext(); ) {
-            var code = iterator.next();
-            switch (code.code()) {
-                case JMP, BRANCH_FALSE, BRANCH_TRUE, BRANCH_POP_FALSE, FOR_ITER, FOR_NUM ->
-                        iterator.set(new Code(code.code(), labelTable.get(code.arg())));
-            }
-        }
-
-        return new WenyanImmutableBytecode(
-                size(),
-                bytecode.stream().map(Code::code).mapToInt(WenyanCodes::ordinal).toArray(),
-                bytecode.stream().mapToInt(Code::arg).toArray(),
-                constTable.toArray(new IWenyanValue[0]),
-                identifierTable.toArray(new String[0]),
-                capturedValues,
-                debugTable,
-                sourceCode
-        );
     }
 
     @Override

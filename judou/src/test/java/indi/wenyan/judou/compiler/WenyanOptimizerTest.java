@@ -58,7 +58,7 @@ class WenyanOptimizerTest {
         assertEquals(3, bytecode.getLabelTable().get(nextLabel));
         assertEquals(3, bytecode.getLabelTable().get(deletedJmpLabel));
 
-        IWenyanBytecode immutable = bytecode.toImmutable();
+        IWenyanBytecode immutable = WenyanBytecodePostProcessor.toImmutable(bytecode);
         assertEquals(new IWenyanBytecode.Context(1, 1, 0, 3, 0, 1), immutable.getContext(0));
         assertEquals(new IWenyanBytecode.Context(1, 1, 0, 3, 0, 1), immutable.getContext(2));
         assertEquals(new IWenyanBytecode.Context(2, 2, 3, 4, 1, 2), immutable.getContext(3));

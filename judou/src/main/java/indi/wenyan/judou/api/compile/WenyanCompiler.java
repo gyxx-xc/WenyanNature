@@ -36,7 +36,6 @@ public final class WenyanCompiler {
         WenyanVisitor.generateTo(preprocessedCode, environment);
         List<String> exportedIdentifier = environment.getExportedValues();
 
-        environment.optimize();
         var bytecode = environment.produceBytecode();
 
         // Verification
