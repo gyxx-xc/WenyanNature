@@ -1,126 +1,74 @@
 # 性能基准报告：remote vs current
 
-> 测试日期：2026-12-20
+> 测试日期：2026-12-23
 >
-> 结论先行：当前 HEAD 相对 `origin/feature/26.1-port` 的 5 个 benchmark 中位耗时下降约 15.5%～27.9%，五项合计单轮耗时从 11.60s 降到 8.88s，整体快约 23.5%（约 1.31x）。但当前 HEAD 原样存在编译期 bug，5 个 benchmark 中有 3 个会编译崩溃，性能数据是在临时副本加了一行 guard 后测得的。
+> 结论先行：当前 `HEAD @ 249bf3e9` 相对 `origin/feature/26.1-port @ ba72f929`，按执行步数加权的 time per instruction 从 **11.926 ns/step 降到 7.017 ns/step，下降约 41.2%**；执行步数减少约 9.8%，五项合计总耗时从 60.93s 降到 32.34s，下降约 46.9%。
 
 ## 测试版本
 
 | 名称 | 提交 | 说明 |
 | --- | --- | --- |
-| remote | `ba72f929` | `origin/feature/26.1-port`，6 个提交前 |
-| attr | `8a0083af` | 属性解析三个提交之后 |
+| remote | `ba72f929` | `origin/feature/26.1-port`，基线 |
+| attr | `8a0083af` | 属性解析重构三个提交之后 |
 | opt | `623a5bb5` | 运行时优化提交之后（此时优化器还是空实现） |
-| current | `664e80b8` | 当前 HEAD，包含 peephole pass |
+| peephole | `8ae8bc94` | 加入 peephole pass |
+| int_fast | `c42fea71` | 整数引入 long 快速路径 |
+| ring_stack | `393ff46c` | 结果栈改为环形缓冲区并优化函数调用 |
+| post | `64cabe52` | 提取字节码后处理并调整优化器调用时机 |
+| binary_op | `5cc21a15` | 二元操作符改为枚举与专用处理器 |
+| head | `249bf3e9` | 当前 HEAD，优化 switch inline |
 
 ## 测试方法
 
-- JDK 25、Gradle 9.3.1，同一容器内串行执行。
-- 使用 `judou/src/test/java/indi/wenyan/judou/runtime/function_impl/RunnerBenchmarkTest.java` 中的 Dhrystone、Whetstone、FFT、Mandelbrot、N-Queens 五个文言程序。
-- 每个 benchmark：2 轮 warmup + 8 轮计时；每个版本跑 3 次独立 JVM，共 24 轮计时。
-- 依赖、构建和临时改动都在 `/tmp` 的隔离副本中完成，仓库工作区未修改。
-- remote、attr、opt 三个旧快照原本没有新版 benchmark，测试时把当前 HEAD 的 benchmark 测试文件复制了进去，保证五个文言程序一致。
-- 由于当前 HEAD 有编译 bug，下文 `current*` 表示在临时副本的 `PeepholeRule.REMOVE_FORWARD_JMP` 开头补上 `instruction.code.code() != WenyanCodes.JMP` 判断之后的结果。FFT 和 Mandelbrot 在补丁前后生成结果一致，说明这行判断没有改变这两个程序的性能。
+- 不使用 JDK/gradlew 直接执行；构建和测试通过 IntelliJ MCP（intellij-index）完成，同一容器内串行执行。
+- 基准程序：Dhrystone、Whetstone、FFT、Mandelbrot、N-Queens 五个文言程序，与 `PerInstructionBenchmarkTest` 中一致。
+- 每个阶段：2 轮 warmup + 5 轮计时，使用同一 JVM。
+- time per instruction = 计时总时间 / runner 实际执行的字节码步数。
+- 各阶段切换 git 提交后使用同一份基准测试文件，保证程序与计时口径一致。
+- `c42fea71` 到 `5cc21a15` 之间的源码在 `WenyanSwitchInlineRunner.runCounter` 中存在 `int num = value.as(...).value()` 的 long→int 编译错误；测试这些阶段时临时改为 `long num`。当前 HEAD 已改为 `asLong`，无需补丁。
 
 ## remote vs current
 
-`current*` 表示加临时 JMP 判断之后的结果。降幅按中位数计算，正数表示更快。
+| 基准 | remote ns/step | current ns/step | 每指令耗时下降 | 执行步数变化 | 总耗时下降 |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Dhrystone | 11.944 | 7.800 | 34.7% | -12.8% | 43.1% |
+| Whetstone | 10.632 | 6.294 | 40.8% | -13.9% | 49.0% |
+| FFT | 12.869 | 7.174 | 44.3% | -10.6% | 50.1% |
+| Mandelbrot | 11.875 | 6.612 | 44.3% | -10.5% | 50.2% |
+| N-Queens | 12.235 | 7.370 | 39.8% | -3.1% | 41.6% |
+| **按步数加权合计** | **11.926** | **7.017** | **41.2%** | **-9.8%** | **46.9%** |
 
-| 基准 | remote 中位 (ms) | remote 均值±sd | current* 中位 (ms) | current* 均值±sd | 中位降幅 | 均值降幅 | 执行步数变化 |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dhrystone | 1878.39 | 1849.23±99.47 | 1487.78 | 1491.16±14.34 | 20.8% | 19.4% | -1.75% |
-| Whetstone | 1832.37 | 1832.36±26.35 | 1357.42 | 1351.18±27.83 | 25.9% | 26.3% | -11.11% |
-| FFT | 2144.57 | 2154.80±67.37 | 1556.38 | 1554.03±30.03 | 27.4% | 27.9% | -8.87% |
-| Mandelbrot | 3054.37 | 3072.43±49.46 | 2203.60 | 2196.14±28.80 | 27.9% | 28.5% | -10.48% |
-| N-Queens | 2689.95 | 2698.83±31.98 | 2273.75 | 2271.88±37.00 | 15.5% | 15.8% | ≈0 |
+合计执行步数 5,108,928,185 → 4,609,471,570；五项各 5 轮合计耗时 60,927.3 ms → 32,343.3 ms。
 
-执行步数是各版本稳定复现的字节码步数。current 相比 opt 减少了 Dhrystone 1.75%、Whetstone 11.11%、FFT 8.87%、Mandelbrot 10.48%，N-Queens 几乎不变，和 peephole 的融合规则吻合。
+## 逐阶段消融
 
-五项单轮耗时合计：
+表中为各阶段执行时间 / 执行步数得到的 ns/step。
 
-| 版本 | 合计中位耗时 (ms) |
-| --- | ---: |
-| remote | 11600 |
-| current* | 8879 |
+| 阶段 | commit | Dhry | Whet | FFT | Mandel | NQueens | 结论 |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| remote | `ba72f929` | 11.944 | 10.632 | 12.869 | 11.875 | 12.235 | 基线 |
+| attr | `8a0083af` | 12.627 | 10.340 | 12.489 | 11.344 | 12.097 | 基本中性，差异在噪声范围内 |
+| opt | `623a5bb5` | 9.599 | 9.501 | 10.112 | 9.993 | 10.320 | 运行时优化；每指令约快 17%～20% |
+| peephole | `8ae8bc94` | 9.950 | 9.083 | 9.820 | 9.337 | 10.520 | 步数减少 1.75%～11.1%，单条指令耗时互有升降 |
+| int_fast | `c42fea71` | 9.116 | 8.478 | 9.366 | 9.061 | 9.803 | 整数 long 快速路径，收益明显 |
+| ring_stack | `393ff46c` | 8.701 | 8.452 | 9.124 | 9.130 | 9.654 | 小幅收益，部分基准步数也下降 |
+| post | `64cabe52` | 8.715 | 8.246 | 9.338 | 9.012 | 9.747 | 基本无变化，符合纯重构 |
+| binary_op | `5cc21a15` | 8.957 | 8.485 | 9.515 | 9.501 | 9.866 | 测得约 2%～5% 回退，可能是分发开销或噪声 |
+| head | `249bf3e9` | 7.800 | 6.294 | 7.174 | 6.612 | 7.370 | 优化 switch inline，单阶段收益最大 |
 
-## 分阶段归因
+### 分阶段说明
 
-表中为各版本的中位耗时，百分比表示相邻阶段相对前一个版本变快。
+- **attr 阶段**：属性解析换成开放寻址表，但这些基准的热点主要是局部变量、算术运算和循环，收益基本落在噪声内。
+- **opt 阶段**：`WenyanOptimizer` 此时还是空实现，这一阶段的收益都来自运行时：算术快路径、数组栈替换 `ArrayDeque`、switch inline runner 热路径重构等。
+- **peephole 阶段**：删除/融合指令后执行步数明显下降，但融合后的单条指令更重，因此 ns/step 不是所有基准都下降；最终看总耗时是净收益。
+- **int_fast 阶段**：`WenyanInteger` 使用 long 快路径，整数运算密集的基准每指令耗时明显下降。
+- **ring_stack 阶段**：结果栈环形缓冲和函数调用路径优化带来额外收益，Dhrystone、N-Queens 步数也略有减少。
+- **post 阶段**：只是重构后处理与优化器调用时机，性能基本不变。
+- **binary_op 阶段**：单独看略慢，但可能受单 JVM 噪声影响，不宜据此下强结论。
+- **head 阶段**：switch inline 再次大幅降低每指令耗时，是当前 HEAD 相对上一个阶段的主要收益来源。
 
-| 基准 | remote | attr | opt | current* | remote→attr | attr→opt | opt→current |
-| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| Dhrystone | 1878.39 | 1873.69 | 1512.67 | 1487.78 | +0.3% | +19.3% | +1.6% |
-| Whetstone | 1832.37 | 1801.10 | 1638.20 | 1357.42 | +1.7% | +9.0% | +17.1% |
-| FFT | 2144.57 | 2143.18 | 1733.12 | 1556.38 | +0.1% | +19.1% | +10.2% |
-| Mandelbrot | 3054.37 | 3099.44 | 2531.64 | 2203.60 | -1.5% | +18.3% | +13.0% |
-| N-Queens | 2689.95 | 2673.99 | 2239.28 | 2273.75 | +0.6% | +16.3% | -1.5%（波动） |
+## 波动与限制
 
-### attr 阶段：基本中性
-
-`68a935b1`、`d38575f4`、`8a0083af` 把属性解析换成了基于开放寻址表的 `FastAttrResolver`，但这些 benchmark 的热点主要是局部变量和算术运算，属性查找不是主要开销。
-
-- 相对 remote 只有约 0～2% 的变化。
-- Mandelbrot 中位数高 1.5%，但在 24 轮下 CV 约 1.6%～1.8%，均值口径仅差 0.2%，更像噪声。
-- 没有测出确定的负优化，也没有测出明确收益。
-
-### opt 阶段：当前最大的性能收益
-
-`623a5bb5` 中新增的 `WenyanOptimizer` 此时还是空实现，优化器没有实际改动字节码，所以这一阶段的收益全部来自运行时优化：
-
-- `IWenyanValue` 的算术快路径：去掉每次都计算更宽类型和双方转换的开销。
-- `WenyanProcessStack`：用数组栈替换 `ArrayDeque`。
-- `WenyanSwitchInlineRunner` 热路径重构：缓存过程栈、拆分调用和属性访问方法、减少重复查询。
-
-这一阶段相对 attr 稳定提升 9%～19%。
-
-### current 阶段：peephole 的收益与边界
-
-`664e80b8` 新增的 peephole pass 会：
-
-- 删除指向下一条指令的向前 JMP。
-- 把 `PEEK_ANS_N 1` 归一化为 `PEEK_ANS`。
-- 融合 `PUSH_ANS` + `POP_ANS` / `PEEK_ANS`。
-- 重排 `PUSH_ANS` + `LOAD` + `PEEK_ANS` + `SET_VAR` 为 `PUSH_ANS_PEEK` + `LOAD` + `SET_VAR_REV`。
-
-结果：
-
-- Whetstone、FFT、Mandelbrot 再提升 10%～17%。
-- Dhrystone 约 2%。
-- N-Queens 步数几乎不变，中位耗时反而高 1.5%，但 CV 约 1.5%，应视为无收益而不是确定回退。它的热点指令大概率不在当前四条规则覆盖范围内。
-
-## 波动情况
-
-每个版本三次独立 JVM 的 8 轮均值（单位 ms）：
-
-| 基准 | remote | attr | opt | current* |
-| --- | --- | --- | --- | --- |
-| Dhrystone | 1930.8 / 1895.9 / 1721.0 | 1896.0 / 1878.8 / 1854.3 | 1682.3 / 1496.7 / 1502.6 | 1504.8 / 1476.5 / 1492.2 |
-| Whetstone | 1832.2 / 1853.5 / 1811.4 | 1809.1 / 1749.5 / 1810.3 | 1666.2 / 1629.3 / 1633.3 | 1318.0 / 1355.1 / 1380.5 |
-| FFT | 2230.1 / 2136.5 / 2097.8 | 2168.5 / 2132.9 / 2140.7 | 1772.0 / 1731.8 / 1715.9 | 1583.1 / 1523.0 / 1556.0 |
-| Mandelbrot | 3134.7 / 3042.8 / 3039.7 | 3117.4 / 3109.9 / 3007.6 | 2624.1 / 2487.3 / 2536.9 | 2219.7 / 2206.4 / 2162.3 |
-| N-Queens | 2702.2 / 2695.3 / 2699.0 | 2665.1 / 2666.7 / 2714.7 | 2298.7 / 2229.5 / 2236.1 | 2301.7 / 2227.7 / 2286.2 |
-
-remote 和 opt 的 Dhrystone 都出现过约 11%～12% 的一次性偏离，current 的 Whetstone 三次之间也有约 5% 的波动。因此结论主要看 24 轮中位数，不建议根据单次结果下判断。
-
-## 当前 HEAD 的编译 bug
-
-不加临时补丁直接运行当前 HEAD 的 `RunnerBenchmarkTest`：
-
-- Dhrystone、Whetstone、N-Queens 在 `new WenyanCompiler().compile(code)` 阶段抛 `IndexOutOfBoundsException`。
-- 只有 FFT、Mandelbrot 能出时间。
-- 崩点在 `PeepholePass.labelTarget`：`nextSurviving` 会拿任意指令调用 `PeepholeRule.REMOVE_FORWARD_JMP`，但该规则默认当前指令一定是 JMP，直接把 `arg` 当标签下标。
-- 更危险的是：如果非 JMP 指令的 `arg` 恰好落在标签表范围内，并且对应目标等于 `current + 1`，规则会把这条非 JMP 指令当成向前跳转删除，产生静默的错误字节码，而不只是异常。
-
-临时修复方式是在 `PeepholeRule.REMOVE_FORWARD_JMP` 开头加：
-
-```java
-if (instruction.code.code() != WenyanCodes.JMP)
-    return -1;
-```
-
-或者在 `nextSurviving` 调用该规则前先判断指令类型。修完后建议补一个非 JMP 指令 `arg` 超出标签表范围的回归测试，以及一个 `arg` 命中 `current + 1` 时不能被误删的测试。
-
-## 其他观察
-
-- 没测到优化器带来的编译时间退化。各 benchmark 编译耗时在毫秒到十几毫秒量级；Dhrystone 首次约 0.17s，主要是类加载。
-- 在修复上述编译 bug 之前，当前 HEAD 不能算“整体更快”，因为部分真实程序会编译失败；修复后 net 收益明确。
+- 每个阶段只跑了 1 个 JVM、5 轮计时；阶段之间 1%～5% 的差异可能包含噪声，但 40% 左右的主结论远大于噪声。
+- 根项目全量构建还存在与性能无关的编译错误：`RunnerBlockEntity` 访问了非 public 的 `WenyanFrame.getProgramCounter()`；`judou` 模块测试可以正常编译运行。
+- 当前 HEAD 的 `PeepholeRule.REMOVE_FORWARD_JMP` 已经包含非 JMP 指令的 guard，旧报告中的编译崩溃问题不再存在。

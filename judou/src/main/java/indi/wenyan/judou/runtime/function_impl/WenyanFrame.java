@@ -28,7 +28,7 @@ public class WenyanFrame {
     /// -- GETTER --
     /// Current instruction pointer
     @Setter
-    @Getter(AccessLevel.PACKAGE)
+    @Getter
     private int programCounter = 0;
 
     @Getter
