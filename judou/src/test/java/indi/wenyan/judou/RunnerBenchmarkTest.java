@@ -1,7 +1,9 @@
-package indi.wenyan.judou.runtime.function_impl;
+package indi.wenyan.judou;
 
 import indi.wenyan.judou.api.compile.IWenyanBytecode;
 import indi.wenyan.judou.api.compile.WenyanCompiler;
+import indi.wenyan.judou.runtime.function_impl.WenyanFrame;
+import indi.wenyan.judou.runtime.function_impl.WenyanSwitchInlineRunner;
 import indi.wenyan.judou.test_utils.NoScheProgram;
 import indi.wenyan.judou.test_utils.TestPlatform;
 import org.junit.jupiter.api.Test;
