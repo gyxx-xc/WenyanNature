@@ -190,7 +190,6 @@ public class WenyanCompilerEnvironment {
         return identifierTable.computeIfAbsent(identifier, bytecode::addIdentifier);
     }
 
-
     public String getSourceCode() {
         return bytecode.getSourceCode();
     }
@@ -222,7 +221,9 @@ public class WenyanCompilerEnvironment {
     }
 
     public IWenyanBytecode produceBytecode() {
-        return bytecode.toImmutable();
+        // or maybe WenyanOptimizer().optimize(bytecode.toImmutable());
+        new WenyanOptimizer().optimize(bytecode);
+        return WenyanBytecodePostProcessor.toImmutable(bytecode);
     }
 
     /// Gets the constant index for a value, adding it if not present.

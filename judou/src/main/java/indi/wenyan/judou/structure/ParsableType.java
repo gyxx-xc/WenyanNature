@@ -17,6 +17,8 @@ public enum ParsableType {
     LIST(WenyanList.TYPE),
     OBJECT_TYPE(IWenyanObjectType.TYPE);
 
+    public static final ParsableType[] VALUES = values();
+
     @Getter
     private final WenyanType<?> type;
 

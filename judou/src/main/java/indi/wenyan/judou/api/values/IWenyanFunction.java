@@ -19,6 +19,11 @@ public interface IWenyanFunction extends IWenyanValue {
     void callWithReturn(@Nullable IWenyanValue self, IWenyanRunner thread, List<IWenyanValue> argsList,
                         Consumer<IWenyanValue> onReturn) throws WenyanException;
 
+    @Override
+    default boolean is(WenyanType<?> type) {
+        return type == WenyanString.TYPE || type.tClass.isInstance(this);
+    }
+
     @SuppressWarnings("unchecked")
     @Override
     @Nullable

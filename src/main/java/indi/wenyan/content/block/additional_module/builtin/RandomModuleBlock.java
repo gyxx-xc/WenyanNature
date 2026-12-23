@@ -28,10 +28,10 @@ public class RandomModuleBlock extends AbstractFuluBlock {
     private static final RawHandlerPackage execPackage = HandlerPackageBuilder.create()
             .nativeVariables(builder -> builder
                     .description(FunctionMetaText.RandomModuleNextInt.string())
-                    .intFunction(WenyanSymbol.RandomModule$nextInt, args -> switch (args.size()) {
-                        case 0 -> RANDOM.nextInt();
-                        case 1 -> RANDOM.nextInt(args.getFirst());
-                        case 2 -> RANDOM.nextInt(args.get(0), args.get(1));
+                    .longFunction(WenyanSymbol.RandomModule$nextInt, args -> switch (args.size()) {
+                        case 0 -> RANDOM.nextLong();
+                        case 1 -> RANDOM.nextLong(args.getFirst());
+                        case 2 -> RANDOM.nextLong(args.get(0), args.get(1));
                         default ->
                                 throw new WenyanException(ArgsNumWrongRange.string(0, 2, args.size()));
                     })

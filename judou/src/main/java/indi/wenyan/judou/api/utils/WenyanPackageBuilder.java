@@ -1,14 +1,12 @@
 package indi.wenyan.judou.api.utils;
 
 import indi.wenyan.judou.api.exec.structure.WenyanMetadata;
-import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.values.IWenyanObjectType;
 import indi.wenyan.judou.api.values.IWenyanValue;
-import indi.wenyan.judou.api.values.WenyanPackage;
 import indi.wenyan.judou.api.values.exception.WenyanException;
-import indi.wenyan.judou.api.values.primitive.WenyanBoolean;
 import indi.wenyan.judou.api.values.primitive.WenyanDouble;
 import indi.wenyan.judou.api.values.primitive.WenyanInteger;
+import indi.wenyan.judou.exec_interface.handler.BinaryJavacall;
 import indi.wenyan.judou.exec_interface.handler.IJavacallHandler;
 import indi.wenyan.judou.exec_interface.handler.WenyanInlineJavacall;
 import lombok.Getter;
@@ -42,20 +40,11 @@ public final class WenyanPackageBuilder {
         return new WenyanPackageBuilder();
     }
 
-    /// Adds all variables from an existing environment
-    ///
-    /// @param environment Environment to include
-    /// @return This builder
-    public WenyanPackageBuilder environment(WenyanPackage environment) {
-        variables.putAll(environment.variables());
-        return this;
-    }
-
     /// Builds the package
     ///
     /// @return The built package
-    public WenyanPackage build() {
-        return new WenyanPackage(Map.copyOf(variables));
+    public Map<String, IWenyanValue> build() {
+        return variables;
     }
 
     private void putConvertedValue(String name, IWenyanValue value) {
@@ -100,9 +89,9 @@ public final class WenyanPackageBuilder {
     /// @param function The function implementation
     /// @return This builder
     public WenyanPackageBuilder
-    intFunction(String name, ThrowFunction<List<Integer>, Integer> function) {
+    longFunction(String name, ThrowFunction<List<Long>, Long> function) {
         return function(name, (_, args) -> {
-            List<Integer> newArgs = new ArrayList<>();
+            List<Long> newArgs = new ArrayList<>();
             for (IWenyanValue arg : args) {
                 newArgs.add(arg.as(WenyanInteger.TYPE).value());
             }
@@ -115,6 +104,11 @@ public final class WenyanPackageBuilder {
     /// @param name     Function name
     /// @param function The function implementation
     /// @return This builder
+    public WenyanPackageBuilder function(String name, BinaryJavacall function) {
+        putConvertedValue(name, function);
+        return this;
+    }
+
     public WenyanPackageBuilder function(String name, WenyanValues.BuiltinFunction function) {
         return function(name, new WenyanInlineJavacall(function));
     }
@@ -151,67 +145,9 @@ public final class WenyanPackageBuilder {
         return this;
     }
 
-    /// Creates a function that reduces a list of arguments using a binary operation
-    ///
-    /// @param function The binary operation to apply
-    /// @return A builtin function that reduces arguments
-    public static WenyanValues.BuiltinFunction reduceWith(ReduceFunction function) {
-        return (_, args) -> {
-            if (args.size() <= 1)
-                throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrongRange.string(2, 156, args.size()));
-            IWenyanValue value = args.getFirst();
-            for (int i = 1; i < args.size(); i++) {
-                value = function.apply(value, args.get(i));
-            }
-            return value;
-        };
-    }
-
-    /// Creates a function that applies a binary boolean operation
-    ///
-    /// @param function The binary boolean operation
-    /// @return A builtin function that applies the operation
-    public static WenyanValues.BuiltinFunction boolBinaryOperation(ThrowBiFunction<Boolean, Boolean, Boolean> function) {
-        return (_, args) -> {
-            if (args.size() != 2)
-                throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(2, args.size()));
-            return WenyanValues.of(function.apply(args.get(0).as(WenyanBoolean.TYPE).value(),
-                    args.get(1).as(WenyanBoolean.TYPE).value()).booleanValue());
-        };
-    }
-
-    /// Creates a function that compares two values
-    ///
-    /// @param function The comparison function
-    /// @return A builtin function that compares values
-    public static WenyanValues.BuiltinFunction compareOperation(CompareFunction function) {
-        return (_, args) -> {
-            if (args.size() != 2)
-                throw new WenyanException.WenyanVarException(JudouExceptionText.ArgsNumWrong.string(2, args.size()));
-            return WenyanValues.of(function.apply(args.get(0), args.get(1)));
-        };
-    }
-
-    /// Functional interface for binary operations on Wenyan values
-    @FunctionalInterface
-    public interface ReduceFunction {
-        IWenyanValue apply(IWenyanValue a, IWenyanValue b) throws WenyanException;
-    }
-
-    /// Functional interface for comparing Wenyan values
-    @FunctionalInterface
-    public interface CompareFunction {
-        boolean apply(IWenyanValue a, IWenyanValue b) throws WenyanException;
-    }
-
     @FunctionalInterface
     public interface ThrowFunction<A, B> {
         B apply(A a) throws WenyanException;
     }
 
-    // STUB: change to a better interface
-    @FunctionalInterface
-    public interface ThrowBiFunction<A, B, C> {
-        C apply(A a, B b) throws WenyanException;
-    }
 }

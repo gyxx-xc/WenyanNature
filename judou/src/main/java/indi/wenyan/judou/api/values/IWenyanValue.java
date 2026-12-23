@@ -37,11 +37,13 @@ public interface IWenyanValue {
     /// @throws WenyanException.WenyanTypeException If casting fails
     @SuppressWarnings("unchecked")
     default <T extends IWenyanValue> T as(WenyanType<T> type) throws WenyanException.WenyanTypeException {
-        if (type.tClass.isInstance(this)) {
+        if (getClass() == type.tClass ||
+                type.tClass.isInstance(this)) {
             return (T) this;
         }
-        if (casting(type) != null) {
-            return casting(type);
+        T casted = casting(type);
+        if (casted != null) {
+            return casted;
         } else if (type == WenyanString.TYPE) {
             return (T) WenyanValues.of(toString());
         }
@@ -72,17 +74,37 @@ public interface IWenyanValue {
         }
     }
 
-    /// Adds two Wenyan values
-    ///
-    /// @param self  First value
-    /// @param other Second value
-    /// @return Result of addition
-    /// @throws WenyanException If addition fails
+    private static IWenyanValue unwrap(IWenyanValue value) {
+        return value instanceof WenyanLeftValue left ? left.getValue() : value;
+    }
+
+
+    private static IWenyanComputable toComputable(IWenyanValue self, IWenyanValue other) throws WenyanException {
+        WenyanType<?> otherType = other.type();
+
+        // Cast self only when the second type is wider, make self not instanceof self type, go fast path otherwise
+        if (otherType == WenyanString.TYPE && !(self instanceof WenyanString)) {
+            return self.as(WenyanString.TYPE);
+        }
+        if (otherType == WenyanDouble.TYPE && !(self instanceof WenyanDouble) && !(self instanceof WenyanString)) {
+            return self.as(WenyanDouble.TYPE);
+        }
+
+        // Fast path: self is already computable
+        if (self instanceof IWenyanComputable left) {
+            return left;
+        }
+
+        // Fall back to casting self to the common computable type
+        return self.as(IWenyanComputable.TYPE);
+    }
+
     static IWenyanValue add(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        WenyanType<? extends IWenyanComputable> addType = WenyanType.computeWiderType(self.type(), other.type());
-        IWenyanComputable left = self.as(addType);
-        IWenyanComputable right = other.as(addType);
-        return left.add(right);
+        IWenyanValue left = unwrap(self);
+        IWenyanValue right = unwrap(other);
+        if (left instanceof WenyanInteger a && right instanceof WenyanInteger b) return a.add(b);
+        if (left instanceof WenyanDouble a && right instanceof WenyanDouble b) return a.add(b);
+        return toComputable(self, other).add(other);
     }
 
     /// Subtracts two Wenyan values
@@ -92,10 +114,11 @@ public interface IWenyanValue {
     /// @return Result of subtraction
     /// @throws WenyanException If subtraction fails
     static IWenyanValue sub(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        WenyanType<? extends IWenyanComputable> subType = WenyanType.computeWiderType(self.type(), other.type());
-        IWenyanComputable left = self.as(subType);
-        IWenyanComputable right = other.as(subType);
-        return left.subtract(right);
+        IWenyanValue left = unwrap(self);
+        IWenyanValue right = unwrap(other);
+        if (left instanceof WenyanInteger a && right instanceof WenyanInteger b) return a.subtract(b);
+        if (left instanceof WenyanDouble a && right instanceof WenyanDouble b) return a.subtract(b);
+        return toComputable(self, other).subtract(other);
     }
 
     /// Multiplies two Wenyan values
@@ -105,10 +128,11 @@ public interface IWenyanValue {
     /// @return Result of multiplication
     /// @throws WenyanException If multiplication fails
     static IWenyanValue mul(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        WenyanType<? extends IWenyanComputable> mulType = WenyanType.computeWiderType(self.type(), other.type());
-        IWenyanComputable left = self.as(mulType);
-        IWenyanComputable right = other.as(mulType);
-        return left.multiply(right);
+        IWenyanValue left = unwrap(self);
+        IWenyanValue right = unwrap(other);
+        if (left instanceof WenyanInteger a && right instanceof WenyanInteger b) return a.multiply(b);
+        if (left instanceof WenyanDouble a && right instanceof WenyanDouble b) return a.multiply(b);
+        return toComputable(self, other).multiply(other);
     }
 
     /// Divides two Wenyan values
@@ -118,10 +142,11 @@ public interface IWenyanValue {
     /// @return Result of division
     /// @throws WenyanException If division fails
     static IWenyanValue div(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        WenyanType<? extends IWenyanComputable> divType = WenyanType.computeWiderType(self.type(), other.type());
-        IWenyanComputable left = self.as(divType);
-        IWenyanComputable right = other.as(divType);
-        return left.divide(right);
+        IWenyanValue left = unwrap(self);
+        IWenyanValue right = unwrap(other);
+        if (left instanceof WenyanInteger a && right instanceof WenyanInteger b) return a.divide(b);
+        if (left instanceof WenyanDouble a && right instanceof WenyanDouble b) return a.divide(b);
+        return toComputable(self, other).divide(other);
     }
 
     /// Calculates modulus of two Wenyan integers
@@ -131,6 +156,11 @@ public interface IWenyanValue {
     /// @return Result of modulus operation
     /// @throws WenyanException If operation fails
     static WenyanInteger mod(IWenyanValue self, IWenyanValue other) throws WenyanException {
+        IWenyanValue leftValue = unwrap(self);
+        IWenyanValue rightValue = unwrap(other);
+        if (leftValue instanceof WenyanInteger left && rightValue instanceof WenyanInteger right) {
+            return left.mod(right);
+        }
         WenyanInteger left = self.as(WenyanInteger.TYPE);
         WenyanInteger right = other.as(WenyanInteger.TYPE);
         return left.mod(right);
@@ -143,12 +173,26 @@ public interface IWenyanValue {
     /// @return True if values are equal
     /// @throws WenyanException If comparison fails
     static boolean equals(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        if (self instanceof WenyanLeftValue leftValue) self = leftValue.getValue();
-        if (other instanceof WenyanLeftValue leftValue) other = leftValue.getValue();
-        if (self.type() == WenyanDouble.TYPE || other.type() == WenyanDouble.TYPE) {
-            return self.as(WenyanDouble.TYPE).equals(other.as(WenyanDouble.TYPE));
+        IWenyanValue right = unwrap(self);
+        if (right.type() == WenyanDouble.TYPE) {
+            return self.as(WenyanDouble.TYPE).equals(right);
         }
         return self.equals(other);
+    }
+
+    private static IWenyanComparable toComparable(IWenyanValue self, IWenyanValue other) throws WenyanException {
+        // Cast self only when the second type is wider
+        if (other.type() == WenyanDouble.TYPE && !(self instanceof WenyanDouble)) {
+            return self.as(WenyanDouble.TYPE);
+        }
+
+        // Fast path: self is already comparable
+        if (self instanceof IWenyanComparable left) {
+            return left;
+        }
+
+        // Fall back to casting self to the common comparable type
+        return self.as(IWenyanComparable.TYPE);
     }
 
     /// Compares two Wenyan values
@@ -158,11 +202,13 @@ public interface IWenyanValue {
     /// @return Comparison result (negative, zero, positive)
     /// @throws WenyanException If comparison fails
     static int compareTo(IWenyanValue self, IWenyanValue other) throws WenyanException {
-        WenyanType<? extends IWenyanComparable> cmpType = WenyanType.compareWiderType(self.type(), other.type());
-        IWenyanComparable left = self.as(cmpType);
-        IWenyanComparable right = other.as(cmpType);
-        return left.compareTo(right);
+        IWenyanValue left = unwrap(self);
+        IWenyanValue right = unwrap(other);
+        if (left instanceof WenyanInteger a && right instanceof WenyanInteger b) return a.compareTo(b);
+        if (left instanceof WenyanDouble a && right instanceof WenyanDouble b) return a.compareTo(b);
+        return toComparable(self, other).compareTo(other);
     }
+
 
     /// Creates an empty value of the specified type
     ///

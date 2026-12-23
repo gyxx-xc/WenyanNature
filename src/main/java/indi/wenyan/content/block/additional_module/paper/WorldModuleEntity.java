@@ -29,7 +29,7 @@ public class WorldModuleEntity extends AbstractModuleEntity {
     private final List<String> output = new ArrayList<>();
 
     @Getter
-    private int signal = 0;
+    private long signal = 0;
 
     // redstone get/set, show text, entity detection
     @Getter

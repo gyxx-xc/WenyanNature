@@ -35,7 +35,7 @@ public class StringModuleBlock extends AbstractFuluBlock {
                             (IWenyanValue _, List<IWenyanValue> args) -> {
                                 var str = args.get(0).as(WenyanString.TYPE).value();
                                 var idx = args.get(1).as(WenyanInteger.TYPE).value();
-                                return WenyanValues.of(str.substring(idx, idx + 1));
+                                return WenyanValues.of(str.substring((int) idx, (int) (idx + 1)));
                             })
                     .description(FunctionMetaText.StringModuleIndexOf.string())
                     .function(WenyanSymbol.StringModule$indexOf,

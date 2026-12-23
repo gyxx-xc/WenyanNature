@@ -46,9 +46,9 @@ public final class ArgsSpecBuilder {
             return new ArgsSpecBuilder(argExtractors).first();
         }
 
-        public IntStep int_() {
+        public LongStep long_() {
             addToSpec();
-            return new IntStep();
+            return new LongStep();
         }
 
         public StringStep string_() {
@@ -83,18 +83,18 @@ public final class ArgsSpecBuilder {
         }
     }
 
-    public class IntStep extends Step<Integer> {
+    public class LongStep extends Step<Long> {
         @Override
-        protected ArgExtractor.Extractor<Integer> extractor() {
+        protected ArgExtractor.Extractor<Long> extractor() {
             return value -> value.as(WenyanInteger.TYPE).value();
         }
 
-        public IntStep range(int min, int max) {
+        public LongStep range(long min, long max) {
             processors.add(value -> Math.clamp(value, min, max));
             return this;
         }
 
-        public IntStep rangeThrow(int min, int max) {
+        public LongStep rangeThrow(long min, long max) {
             processors.add(value -> {
                 if (value < min || value > max) {
                     throw new WenyanException("value out of range");

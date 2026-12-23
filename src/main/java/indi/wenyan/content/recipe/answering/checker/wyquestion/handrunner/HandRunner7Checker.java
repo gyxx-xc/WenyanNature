@@ -28,7 +28,7 @@ public class HandRunner7Checker extends CraftingAnswerChecker {
 
     @Override
     public void accept(IWenyanValue value) throws WenyanException {
-        int i = value.as(WenyanInteger.TYPE).value();
+        long i = value.as(WenyanInteger.TYPE).value();
         if (IntMath.gcd(a, m) != 1) {
             setResult(i == -1 ? ResultStatus.ANSWER_CORRECT : ResultStatus.WRONG_ANSWER);
             return;

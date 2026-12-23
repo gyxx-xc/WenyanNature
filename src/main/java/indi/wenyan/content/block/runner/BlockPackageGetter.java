@@ -6,6 +6,7 @@ import indi.wenyan.interpreter_impl.IWenyanBlockDevice;
 import indi.wenyan.interpreter_impl.ImportRequest;
 import indi.wenyan.judou.api.exec.IRequestCallHandler;
 import indi.wenyan.judou.api.exec.structure.RawHandlerPackage;
+import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanPackage;
 import indi.wenyan.setup.config.WenyanConfig;
 import indi.wenyan.setup.definitions.WyRegistration;
@@ -16,6 +17,7 @@ import org.jetbrains.annotations.Contract;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
 
 public record BlockPackageGetter(Consumer<BlockPos> communicateConsumer) {
@@ -65,11 +67,11 @@ public record BlockPackageGetter(Consumer<BlockPos> communicateConsumer) {
     }
 
     @Contract("_, _ -> new")
-    public WenyanPackage processPackage(RawHandlerPackage rawPackage, IWenyanBlockDevice device) {
+    public Map<String, IWenyanValue> processPackage(RawHandlerPackage rawPackage, IWenyanBlockDevice device) {
         var map = new HashMap<>(rawPackage.variables());
         rawPackage.functions().forEach((name, function) ->
                 map.put(name, (IRequestCallHandler) (thread, self, argsList, onReturn) ->
                         new BlockRequest(thread, self, argsList, device, function.get(), communicateConsumer, onReturn)));
-        return new WenyanPackage(map);
+        return map;
     }
 }

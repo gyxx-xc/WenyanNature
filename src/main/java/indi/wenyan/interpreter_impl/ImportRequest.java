@@ -9,6 +9,7 @@ import indi.wenyan.judou.api.exec.request.IHandleableRequest;
 import indi.wenyan.judou.api.exec.structure.IHandleContext;
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.runtime.IWenyanRunner;
+import indi.wenyan.judou.api.utils.FastAttrResolver;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanPackage;
 import indi.wenyan.judou.api.values.exception.WenyanException;
@@ -47,8 +48,8 @@ public final class ImportRequest implements IBaseHandleableRequest {
     @Override
     public boolean handle(IHandleContext context) throws WenyanException {
         switch (getPackage.getPackage(context, packageName)) {
-            case IWenyanPackageable.Package(WenyanPackage wenyanPackage) -> {
-                onReturn.accept(wenyanPackage);
+            case IWenyanPackageable.Package(Map<String, IWenyanValue> wenyanPackage) -> {
+                onReturn.accept(WenyanPackage.of(wenyanPackage));
                 thread().unblock();
                 return true;
             }
@@ -65,7 +66,7 @@ public final class ImportRequest implements IBaseHandleableRequest {
                                 result.put(exportedIdentifier.get(i), currentRuntime.getLocals().get(i));
                             }
                             runner.getFrameManager().ret();
-                            onReturn.accept(new WenyanPackage(result));
+                            onReturn.accept(WenyanPackage.of(result));
                         }));
                 thread().unblock();
                 return true;
@@ -82,7 +83,8 @@ public final class ImportRequest implements IBaseHandleableRequest {
                                 result.put(exportedIdentifier.get(i), currentRuntime.getLocals().get(i));
                             }
                             runner.getFrameManager().ret();
-                            onReturn.accept(new WenyanBlockRunnerValue(entity, result, globalPos));
+                            onReturn.accept(new WenyanBlockRunnerValue(entity,
+                                    FastAttrResolver.of(result), globalPos));
                             thread().unblock();
                         }));
 
@@ -117,7 +119,7 @@ public final class ImportRequest implements IBaseHandleableRequest {
         record Code(String code) implements IWenyanPackageable {
         }
 
-        record Package(WenyanPackage wenyanPackage) implements IWenyanPackageable {
+        record Package(Map<String, IWenyanValue> wenyanPackage) implements IWenyanPackageable {
         }
 
         record Executor(RunnerBlockEntity entity, boolean globalPos) implements IWenyanPackageable {

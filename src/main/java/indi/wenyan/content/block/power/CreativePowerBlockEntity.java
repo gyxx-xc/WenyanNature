@@ -28,7 +28,7 @@ public class CreativePowerBlockEntity extends AbstractModuleEntity {
     @Getter
     private final Deque<TextEffect> textEffects = new ArrayDeque<>();
 
-    private int power = 100;
+    private long power = 100;
     private int lifetime = 0;
     private int nextUpdate = 0;
 
@@ -53,14 +53,14 @@ public class CreativePowerBlockEntity extends AbstractModuleEntity {
     // get the required power, and return the actual acquired power, not thread safe
     @Deprecated
     public int require(int acquire) {
-        return Math.min(acquire, power);
+        return (int) Math.min(acquire, power);
     }
 
     @SuppressWarnings("unused")
     public void tick(Level level, BlockPos pos, BlockState state, RandomSource random) {
         lifetime++;
         if (lifetime > nextUpdate) {
-            String data = ChineseUtils.toChinese(BigInteger.valueOf(random.nextInt(1000 * power)));
+            String data = ChineseUtils.toChinese(BigInteger.valueOf(random.nextInt(Math.toIntExact(1000 * power))));
             textEffects.addAll(TextEffect.randomSplash(data, random));
             nextUpdate = random.nextInt(1, 5);
             lifetime = 0;

@@ -30,6 +30,16 @@ public enum VariableCode {
             throw new WenyanException(JudouExceptionText.SetValueToNonLeftValue.string());
     }
 
+    static void setValueRev(IWenyanRunner thread) throws WenyanException {
+        WenyanFrame runtime = thread.getCurrentRuntime();
+        IWenyanValue variable = runtime.getProcessStack().pop();
+        IWenyanValue value = runtime.getProcessStack().pop();
+        if (variable instanceof WenyanLeftValue lv) {
+            lv.setValue(value);
+        } else
+            throw new WenyanException(JudouExceptionText.SetValueToNonLeftValue.string());
+    }
+
     static void store(int arg, IWenyanRunner thread) throws WenyanUnreachedException {
         WenyanFrame runtime = thread.getCurrentRuntime();
         IWenyanValue value = runtime.getProcessStack().pop();

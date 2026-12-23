@@ -184,8 +184,8 @@ public class RunnerBlockEntity extends DataBlockEntity implements IWenyanPlatfor
                 AbstractFuluBlock.getConnectedDirection(getBlockState()).getOpposite());
         var device = getLevel().getCapability(WyRegistration.WENYAN_BLOCK_DEVICE_CAPABILITY, attached);
         if (device != null)
-            baseEnvironment.combine(blockPackageGetter.processPackage(device.getExecPackage(), device));
-        return baseEnvironment;
+            baseEnvironment.putAll(blockPackageGetter.processPackage(device.getExecPackage(), device));
+        return WenyanPackage.of(baseEnvironment);
     }
 
     @Override

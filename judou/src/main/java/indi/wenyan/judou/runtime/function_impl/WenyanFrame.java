@@ -6,6 +6,7 @@ import indi.wenyan.judou.api.utils.UtilManager;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 import indi.wenyan.judou.api.values.exception.WenyanUnreachedException;
+import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.Setter;
 import org.jetbrains.annotations.NotNull;
@@ -48,7 +49,7 @@ public class WenyanFrame {
     /// -- GETTER --
     /// Stack for processing intermediate values
     @Getter
-    private final Deque<IWenyanValue> processStack = new ArrayDeque<>();
+    private final WenyanProcessStack processStack = new WenyanProcessStack();
 
     @Getter
     @Setter

@@ -11,6 +11,7 @@ import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanLeftValue;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 import indi.wenyan.judou.runtime.function_impl.WenyanFrame;
+import indi.wenyan.judou.runtime.function_impl.WenyanProcessStack;
 import indi.wenyan.judou.structure.ParsableType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -25,6 +26,33 @@ public record WenyanBuiltinFunction(
         IWenyanBytecode bytecode, List<WenyanBuiltinFunction.Arg> args,
         @Nullable List<IWenyanValue> refs) implements IWenyanFunction, ICrossFunctionExecutable {
     public static final WenyanType<WenyanBuiltinFunction> TYPE = new WenyanType<>(JudouTypeText.BuiltinFunction.string(), WenyanBuiltinFunction.class);
+
+    /// Standard return behavior used by interpreter calls: return to the caller frame and
+    /// push the function result on the caller's process stack.
+    private static final WenyanFrame.ReturnBehavior STANDARD_RETURN = (runner, returnValue) -> {
+        runner.getFrameManager().ret();
+        runner.getCurrentRuntime().getProcessStack().push(returnValue);
+    };
+
+    /// Fast path used by the interpreter for plain (non-method) calls. Arguments are taken
+    /// straight from the caller's process stack in the same order as the generic path.
+    public void callFromRunner(@NotNull IWenyanRunner thread, WenyanProcessStack stack, int argc) throws WenyanException {
+        if (args().size() != argc)
+            throw new WenyanException(JudouExceptionText.ArgsNumWrong.string(args().size(), argc));
+        if (refs() == null)
+            throw new WenyanException(JudouExceptionText.FunctionDoesNotHaveReferences.string());
+        WenyanFrame newRuntime = new WenyanFrame(bytecode(), refs(), thread.getCurrentRuntime(), STANDARD_RETURN);
+        for (int i = 0; i < argc; i++) {
+            ParsableType type = args().get(i).type();
+            IWenyanValue arg = stack.pop();
+            if (type != null) {
+                newRuntime.setLocal(i, WenyanLeftValue.varOf(arg.as(type.getType())));
+            } else {
+                newRuntime.setLocal(i, WenyanLeftValue.varOf(arg));
+            }
+        }
+        thread.getFrameManager().call(newRuntime);
+    }
 
     @Override
     public void callWithReturn(IWenyanValue self, @UnknownNullability IWenyanRunner thread,

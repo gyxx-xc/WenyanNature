@@ -25,6 +25,12 @@ public enum WenyanBoolean implements IWenyanValue {
         return TYPE;
     }
 
+    @Override
+    public boolean is(WenyanType<?> type) {
+        return type == WenyanString.TYPE || type.tClass.isInstance(this)
+                || type == WenyanInteger.TYPE;
+    }
+
     @SuppressWarnings("unchecked")
     @Override
     public <T extends IWenyanValue> @Nullable T casting(WenyanType<T> type) {

@@ -32,6 +32,12 @@ public record WenyanString(String value)
     }
 
     @Override
+    public boolean is(WenyanType<?> type) {
+        return type == WenyanString.TYPE || type.tClass.isInstance(this)
+                || type == WenyanBoolean.TYPE;
+    }
+
+    @Override
     public @NotNull String toString() {
         return value;
     }

@@ -3,6 +3,7 @@ package indi.wenyan.judou.compiler;
 import indi.wenyan.judou.api.compile.IWenyanBytecode;
 import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.runtime.executor.WenyanCodes;
+import lombok.AccessLevel;
 import lombok.Getter;
 import org.jetbrains.annotations.NotNull;
 
@@ -12,13 +13,14 @@ import java.util.List;
 /// Represents the bytecode structure for the Wenyan interpreter.
 /// Manages code instructions, constant values, identifiers, labels, and debug information.
 public class WenyanCompileBytecode {
-    private final List<Code> bytecode = new ArrayList<>();
-    private final List<IWenyanValue> constTable = new ArrayList<>();
-    private final List<String> identifierTable = new ArrayList<>();
-    private final List<Integer> labelTable = new ArrayList<>();
-    private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
-
+    // Getter for optimizer
+    @Getter private final List<Code> bytecode = new ArrayList<>();
+    @Getter private final List<IWenyanValue> constTable = new ArrayList<>();
+    @Getter private final List<String> identifierTable = new ArrayList<>();
+    @Getter private final List<Integer> labelTable = new ArrayList<>();
+    @Getter private final List<IWenyanBytecode.Context> debugTable = new ArrayList<>();
     @Getter private final List<CapturedValue> capturedValues = new ArrayList<>();
+
     @Getter private final String sourceCode;
 
     public WenyanCompileBytecode(String sourceCode) {
@@ -83,28 +85,6 @@ public class WenyanCompileBytecode {
 
     public int size() {
         return bytecode.size();
-    }
-
-    public IWenyanBytecode toImmutable() {
-        // const label table
-        for (var iterator = bytecode.listIterator(); iterator.hasNext(); ) {
-            var code = iterator.next();
-            switch (code.code()) {
-                case JMP, BRANCH_FALSE, BRANCH_TRUE, BRANCH_POP_FALSE, FOR_ITER, FOR_NUM ->
-                        iterator.set(new Code(code.code(), labelTable.get(code.arg())));
-            }
-        }
-
-        return new WenyanImmutableBytecode(
-                size(),
-                bytecode.stream().map(Code::code).mapToInt(WenyanCodes::ordinal).toArray(),
-                bytecode.stream().mapToInt(Code::arg).toArray(),
-                constTable.toArray(new IWenyanValue[0]),
-                identifierTable.toArray(new String[0]),
-                capturedValues,
-                debugTable,
-                sourceCode
-        );
     }
 
     @Override

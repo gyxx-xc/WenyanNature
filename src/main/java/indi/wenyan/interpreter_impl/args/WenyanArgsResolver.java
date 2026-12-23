@@ -12,12 +12,12 @@ import java.util.List;
 /// usage:
 /// ```java
 /// var args = WenyanArgsSpec.build()
-///         .int_().rangeThrow(0, 1000).range(3, 5)
+///         .long_().rangeThrow(0, 1000).range(3, 5)
 ///         .string()
 ///         .blockpos().limit(0, 3, 0).throwOnFail()
 ///         .resolve(request);
 ///
-/// int i = args.get(0);
+/// long i = args.get(0);
 /// String s = args.get(1);
 /// ```
 public class WenyanArgsResolver {

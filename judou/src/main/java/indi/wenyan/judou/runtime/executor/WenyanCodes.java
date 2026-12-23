@@ -42,7 +42,15 @@ public enum WenyanCodes {
     FOR_ITER(ForCode::forIter),
     FOR_NUM(ForCode::forNum),
 
-    BREAKPOINT(BreakpointCode::breakpoint)
+    BREAKPOINT(BreakpointCode::breakpoint),
+
+    // ------------------------------------------------------------------
+    // Optimizer-only instructions.
+    // The following instructions are not part of the Wenyan language semantics.
+    // ------------------------------------------------------------------
+    PUSH_ANS_POP((_, t) -> AnsStackCode.pushAnsPop(t)),
+    PUSH_ANS_PEEK((_, t) -> AnsStackCode.pushAnsPeek(t)),
+    SET_VAR_REV((_, t) -> VariableCode.setValueRev(t))
     ;
 
     @Getter
