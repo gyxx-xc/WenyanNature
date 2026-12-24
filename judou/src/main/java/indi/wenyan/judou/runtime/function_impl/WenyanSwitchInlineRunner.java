@@ -16,6 +16,8 @@ import indi.wenyan.judou.exec_interface.handler.WenyanInlineJavacall;
 import indi.wenyan.judou.runtime.IGlobalResolver;
 import indi.wenyan.judou.runtime.executor.BreakpointCode;
 import indi.wenyan.judou.structure.ParsableType;
+import indi.wenyan.judou.structure.WenyanProcessStack;
+import indi.wenyan.judou.structure.WenyanResultStack;
 import indi.wenyan.judou.structure.builtin_type.WenyanBuiltinFunction;
 import indi.wenyan.judou.structure.builtin_type.WenyanBuiltinObject;
 import indi.wenyan.judou.structure.builtin_type.WenyanBuiltinObjectType;

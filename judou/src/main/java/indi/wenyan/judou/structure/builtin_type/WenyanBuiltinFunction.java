@@ -11,7 +11,7 @@ import indi.wenyan.judou.api.values.IWenyanValue;
 import indi.wenyan.judou.api.values.WenyanLeftValue;
 import indi.wenyan.judou.api.values.exception.WenyanException;
 import indi.wenyan.judou.runtime.function_impl.WenyanFrame;
-import indi.wenyan.judou.runtime.function_impl.WenyanProcessStack;
+import indi.wenyan.judou.structure.WenyanProcessStack;
 import indi.wenyan.judou.structure.ParsableType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
