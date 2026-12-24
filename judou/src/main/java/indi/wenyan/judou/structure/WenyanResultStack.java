@@ -1,4 +1,4 @@
-package indi.wenyan.judou.runtime.function_impl;
+package indi.wenyan.judou.structure;
 
 import indi.wenyan.judou.api.language.JudouExceptionText;
 import indi.wenyan.judou.api.utils.UtilManager;

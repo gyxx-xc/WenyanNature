@@ -1,6 +1,7 @@
-package indi.wenyan.judou.compiler;
+package indi.wenyan.judou.compiler.optimizer;
 
 import indi.wenyan.judou.api.compile.IWenyanBytecode;
+import indi.wenyan.judou.compiler.WenyanCompileBytecode;
 import indi.wenyan.judou.runtime.executor.WenyanCodes;
 import org.jetbrains.annotations.Nullable;
 

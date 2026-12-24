@@ -1,5 +1,6 @@
-package indi.wenyan.judou.compiler;
+package indi.wenyan.judou.compiler.optimizer;
 
+import indi.wenyan.judou.compiler.WenyanCompileBytecode;
 import org.jetbrains.annotations.NotNull;
 
 import java.util.List;
